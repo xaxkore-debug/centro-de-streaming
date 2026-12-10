@@ -1,0 +1,214 @@
+'use strict';
+
+const catalogMessage = document.getElementById('catalog-message');
+const grid = document.getElementById('products-grid');
+const search = document.getElementById('product-search');
+const socialNames = ['Facebook', 'Twitter', 'Instagram', 'WhatsApp', 'TikTok', 'Telegram'];
+
+function iconUrl(name) {
+    const colors = ['#1877f2', '#222222', '#c13584', '#25d366', '#111111', '#229ed9'];
+    const letters = ['f', 'X', 'IG', 'W', 'T', '➤'];
+    const i = socialNames.indexOf(name);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="${colors[i]}"/><text x="24" y="32" fill="white" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="${i === 2 ? 18 : 25}">${letters[i]}</text></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+function renderSocial(rows) {
+    const container = document.getElementById('social-links');
+    container.replaceChildren();
+    for (const name of socialNames) {
+        const row = rows.find(item => item.name === name);
+        const linked = row && Store.validUrl(row.link_url);
+        const element = document.createElement(linked ? 'a' : 'span');
+        if (linked) {
+            element.href = row.link_url;
+            element.target = '_blank';
+            element.rel = 'noopener noreferrer';
+        } else {
+            element.title = `${name}: enlace aún no configurado`;
+        }
+        element.setAttribute('aria-label', name);
+        const image = document.createElement('img');
+        image.src = row && Store.validUrl(row.image_url) ? row.image_url : iconUrl(name);
+        image.alt = name;
+        image.onerror = () => { image.onerror = null; image.src = iconUrl(name); };
+        element.append(image);
+        container.append(element);
+    }
+}
+
+function attachCard(card, product) {
+    const display = card.querySelector('.qty-display');
+    const buttons = card.querySelectorAll('.qty-btn');
+    const add = card.querySelector('.add-cart-btn');
+    buttons[0].addEventListener('click', () => { display.textContent = String(Math.max(1, Number(display.textContent) - 1)); });
+    buttons[1].addEventListener('click', () => { display.textContent = String(Math.min(999, Number(display.textContent) + 1)); });
+    add.addEventListener('click', () => {
+        try {
+            Store.addToCart(product, Number(display.textContent));
+            Store.showMessage(catalogMessage, `${product.name} se agregó al carrito.`);
+        } catch (error) {
+            Store.showMessage(catalogMessage, error.message, true);
+        }
+    });
+    card.dataset.search = `${product.name} ${product.description || ''}`.toLocaleLowerCase();
+}
+
+function attachDemoCards() {
+    grid.querySelectorAll('.product-card').forEach((card, index) => {
+        attachCard(card, {
+            id: `demo-${index + 1}`,
+            name: card.querySelector('.product-name').textContent.trim(),
+            price: Number(card.querySelector('.price-current').textContent.replace('$', '')),
+            description: card.textContent,
+            image_url: ''
+        });
+    });
+}
+
+function renderProducts(products) {
+    grid.replaceChildren();
+    for (const product of products) {
+        const card = document.createElement('article');
+        card.className = 'product-card';
+        const imageBox = document.createElement('div');
+        imageBox.className = 'product-image';
+        if (product.image_url && Store.validUrl(product.image_url)) {
+            const image = document.createElement('img');
+            image.src = product.image_url;
+            image.alt = product.name;
+            image.loading = 'lazy';
+            image.onerror = () => { imageBox.textContent = '🛍️'; };
+            imageBox.append(image);
+        } else {
+            imageBox.textContent = product.image_emoji || '🛍️';
+        }
+        const details = document.createElement('div');
+        details.className = 'product-details';
+        const name = document.createElement('div');
+        name.className = 'product-name';
+        name.textContent = product.name;
+        const description = document.createElement('p');
+        description.className = 'product-description';
+        description.textContent = product.description || '';
+        const price = document.createElement('div');
+        price.className = 'price-current';
+        price.textContent = Store.money(product.price);
+        const sales = document.createElement('p');
+        sales.className = 'product-availability';
+        sales.textContent = `${product.sales_count} ventas`;
+        const controls = document.createElement('div');
+        controls.className = 'quantity-section';
+        controls.innerHTML = '<div class="quantity-controls"><button class="qty-btn" type="button" aria-label="Reducir cantidad">−</button><span class="qty-display">1</span><button class="qty-btn" type="button" aria-label="Aumentar cantidad">+</button></div>';
+        const add = document.createElement('button');
+        add.className = 'add-cart-btn';
+        add.type = 'button';
+        add.textContent = '🛒 Agregar';
+        details.append(name, description, price, sales, controls, add);
+        card.append(imageBox, details);
+        attachCard(card, product);
+        grid.append(card);
+    }
+    if (!products.length) Store.showMessage(catalogMessage, 'Todavía no hay productos publicados.');
+    applySearch();
+}
+
+function applySearch() {
+    const value = search.value.trim().toLocaleLowerCase();
+    grid.querySelectorAll('.product-card').forEach(card => { card.hidden = !card.dataset.search.includes(value); });
+}
+
+async function loadStore() {
+    renderSocial([]);
+    attachDemoCards();
+    Store.updateCartCount();
+    search.addEventListener('input', applySearch);
+    if (!Store.client) {
+        Store.showMessage(catalogMessage, `${Store.configurationError()} Productos de demostración.`, true);
+        return;
+    }
+    const [products, social] = await Promise.all([
+        Store.client.from('products').select('*').order('created_at'),
+        Store.client.from('social_links').select('*')
+    ]);
+    if (products.error) {
+        Store.showMessage(catalogMessage, `No se pudieron cargar los productos: ${products.error.message}. Se muestran productos de demostración.`, true);
+    } else {
+        Store.showMessage(catalogMessage, '');
+        renderProducts(products.data);
+    }
+    if (social.error) {
+        Store.showMessage(catalogMessage, `No se pudieron cargar las redes sociales: ${social.error.message}`, true);
+    } else {
+        renderSocial(social.data);
+    }
+}
+
+const dialog = document.getElementById('auth-dialog');
+const authForm = document.getElementById('auth-form');
+const authMessage = document.getElementById('auth-message');
+let authMode = 'login';
+
+function openAuth(mode) {
+    authMode = mode;
+    authForm.reset();
+    Store.showMessage(authMessage, Store.configurationError(), Boolean(Store.configurationError()));
+    document.getElementById('auth-title').textContent = mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta';
+    authForm.elements.password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    dialog.showModal();
+}
+
+function renderSession(session) {
+    const loggedIn = Boolean(session);
+    document.getElementById('account-title').textContent = loggedIn ? 'Tu cuenta' : '¿Quieres comprar?';
+    document.getElementById('account-message').textContent = loggedIn ? `Sesión iniciada: ${session.user.email}` : 'Crea una cuenta gratis o inicia sesión';
+    document.getElementById('login-button').hidden = loggedIn;
+    document.getElementById('register-button').hidden = loggedIn;
+    document.getElementById('logout-button').hidden = !loggedIn;
+}
+
+document.getElementById('login-button').addEventListener('click', () => openAuth('login'));
+document.getElementById('register-button').addEventListener('click', () => openAuth('register'));
+document.getElementById('close-auth').addEventListener('click', () => dialog.close());
+authForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!Store.client) return Store.showMessage(authMessage, Store.configurationError(), true);
+    const button = authForm.querySelector('[type=submit]');
+    button.disabled = true;
+    try {
+        const credentials = { email: authForm.elements.email.value.trim(), password: authForm.elements.password.value };
+        const result = authMode === 'login'
+            ? await Store.client.auth.signInWithPassword(credentials)
+            : await Store.client.auth.signUp(credentials);
+        if (result.error) throw result.error;
+        authForm.elements.password.value = '';
+        if (result.data.session) {
+            dialog.close();
+            renderSession(result.data.session);
+        } else {
+            Store.showMessage(authMessage, 'Revisa la configuración de autenticación de Supabase: no se inició sesión automáticamente.', true);
+        }
+    } catch (error) {
+        Store.showMessage(authMessage, `No fue posible acceder: ${error.message}`, true);
+    } finally {
+        button.disabled = false;
+    }
+});
+document.getElementById('logout-button').addEventListener('click', async () => {
+    try {
+        const { error } = await Store.client.auth.signOut();
+        if (error) throw error;
+        renderSession(null);
+    } catch (error) {
+        Store.showMessage(catalogMessage, `No se pudo cerrar sesión: ${error.message}`, true);
+    }
+});
+
+loadStore().catch(error => Store.showMessage(catalogMessage, `Error al cargar la tienda: ${error.message}`, true));
+if (Store.client) {
+    Store.client.auth.getSession().then(({ data, error }) => {
+        if (error) throw error;
+        renderSession(data.session);
+    }).catch(error => Store.showMessage(catalogMessage, `No se pudo comprobar la sesión: ${error.message}`, true));
+    Store.client.auth.onAuthStateChange((_event, session) => renderSession(session));
+}

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Carrito - Centro de Streaming</title>
+    <link rel="stylesheet" href="site.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="config.js"></script>
+    <script defer src="common.js"></script>
+    <script defer src="carrito.js"></script>
+</head>
+<body class="page-mode">
+    <main class="page">
+        <header class="page-header"><h1>Tu carrito 🛒</h1><a href="index.html">← Seguir viendo productos</a></header>
+        <p id="cart-message" class="notice" role="status"></p>
+        <section class="panel">
+            <div id="cart-items" class="item-list"></div>
+            <p id="cart-total" class="total"></p>
+            <p class="muted">El carrito se guarda en este navegador. Es una lista de demostración: aún no se procesan pedidos ni pagos y los precios deben confirmarse antes de comprar.</p>
+        </section>
+        <section class="panel">
+            <h2>Beneficios</h2>
+            <div class="form-actions">
+                <button class="action-button" type="button" disabled>Aplicar cupón o descuento · Próximamente</button>
+                <button class="action-button" type="button" disabled>Invita y gana · Próximamente</button>
+            </div>
+            <p class="muted">Estas funciones todavía no están disponibles.</p>
+        </section>
+    </main>
+</body>
+</html>

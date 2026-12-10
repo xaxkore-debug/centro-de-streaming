@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Centro de Streaming</title>
+    <link rel="stylesheet" href="site.css">
     <style>
         * {
             margin: 0;
@@ -446,6 +447,7 @@
     </style>
 </head>
 <body>
+    <a class="cart-link" href="carrito.html" aria-label="Ver carrito">🛒 <span id="cart-count">0</span></a>
     <!-- Header Banner -->
     <div class="header-banner">
         <div class="logo-section">
@@ -461,12 +463,14 @@
             <!-- Purchase CTA -->
             <div class="purchase-section">
                 <div class="purchase-text">
-                    <h2>¿Quieres comprar?</h2>
-                    <p>Crea una cuenta gratis o inicia sesión</p>
+                    <h2 id="account-title">¿Quieres comprar?</h2>
+                    <p id="account-message">Crea una cuenta gratis o inicia sesión</p>
                 </div>
                 <div class="purchase-buttons">
-                    <button class="btn btn-login">Entrar</button>
-                    <button class="btn btn-register">Registrarse</button>
+                    <button class="btn btn-login" id="login-button" type="button">Entrar</button>
+                    <button class="btn btn-register" id="register-button" type="button">Registrarse</button>
+                    <button class="btn btn-login" id="logout-button" type="button" hidden>Salir</button>
+                    <a class="btn btn-login" href="admin.html">Administración</a>
                 </div>
             </div>
 
@@ -474,12 +478,13 @@
             <div class="search-container">
                 <div class="search-bar">
                     <span class="search-icon">🔍</span>
-                    <input type="text" placeholder="Buscar productos…">
+                    <input id="product-search" type="search" placeholder="Buscar productos…" aria-label="Buscar productos">
                 </div>
             </div>
 
             <!-- Products Grid -->
-            <div class="products-grid">
+            <p id="catalog-message" class="notice" role="status"></p>
+            <div class="products-grid" id="products-grid">
                 <!-- PRIME VIDEO C/A -->
                 <div class="product-card">
                     <div class="product-image">📺</div>
@@ -786,10 +791,24 @@
         </div>
     </div>
 
+    <nav id="social-links" class="social-links" aria-label="Redes sociales"></nav>
+    <dialog id="auth-dialog">
+        <form id="auth-form">
+            <h2 id="auth-title">Iniciar sesión</h2>
+            <label>Correo electrónico <input name="email" type="email" autocomplete="email" required></label>
+            <label>Contraseña <input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+            <p id="auth-message" class="notice" role="status"></p>
+            <div class="form-actions"><button class="btn btn-register" type="submit">Continuar</button><button class="btn btn-login" type="button" id="close-auth">Cancelar</button></div>
+        </form>
+    </dialog>
     <!-- Music Player -->
     <div class="music-player">
         <span>🎵</span>
         <button class="music-toggle">Música</button>
     </div>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="config.js"></script>
+    <script defer src="common.js"></script>
+    <script defer src="store.js"></script>
 </body>
 </html>
