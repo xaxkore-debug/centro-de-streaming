@@ -35,8 +35,13 @@ dialog input, .editor-form input, .editor-form textarea { width: 100%; padding: 
 .panel { background: #292929; border: 1px solid #444; border-radius: 12px; padding: 20px; margin: 20px 0; }
 .panel h2 { margin: 0 0 16px; }
 .editor-form { max-width: 650px; }
-.admin-navigation { margin: 20px 0; }
-.admin-navigation button[aria-pressed="true"] { border-color: #b7a4ff; background: #674bd1; }
+.admin-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 20px; }
+.admin-navigation { display: flex; flex-direction: column; gap: 8px; }
+.admin-navigation button { text-align: left; }
+.admin-navigation button[aria-selected="true"] { border-color: #b7a4ff; background: #674bd1; }
+.admin-navigation button:focus-visible { outline: 2px solid #dfd6ff; outline-offset: 2px; }
+.admin-panels { min-width: 0; }
+.admin-panels > .panel, .admin-panels > [role="tabpanel"] > .panel:first-child { margin-top: 0; }
 .account-form { margin-top: 24px; }
 .editor-form textarea { min-height: 90px; resize: vertical; }
 .item-list { display: grid; gap: 12px; }
@@ -48,3 +53,4 @@ dialog input, .editor-form input, .editor-form textarea { width: 100%; padding: 
 .action-button:disabled { opacity: .6; cursor: not-allowed; }
 .total { font-size: 20px; font-weight: bold; margin: 18px 0; }
 @media (max-width: 520px) { .cart-link { top: 8px; right: 8px; } .page { padding-inline: 14px; } }
+@media (max-width: 640px) { .admin-layout { grid-template-columns: minmax(0, 1fr); } }

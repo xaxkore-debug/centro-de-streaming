@@ -29,15 +29,32 @@ function showSection(section) {
         panel.hidden = panel.dataset.adminPanel !== section;
     });
     document.querySelectorAll('#admin-navigation [data-section]').forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.section === section));
+        const selected = button.dataset.section === section;
+        button.setAttribute('aria-selected', String(selected));
+        button.tabIndex = selected ? 0 : -1;
     });
+    if (section === 'history') loadHistory(0);
 }
 
 document.getElementById('admin-navigation').addEventListener('click', event => {
     const button = event.target.closest('button[data-section]');
     if (!button) return;
     showSection(button.dataset.section);
-    if (button.dataset.section === 'history') loadHistory(0);
+});
+
+document.getElementById('admin-navigation').addEventListener('keydown', event => {
+    const tabs = [...document.querySelectorAll('#admin-navigation [role="tab"]')];
+    const index = tabs.indexOf(event.target);
+    if (index < 0) return;
+    let next;
+    if (event.key === 'ArrowDown') next = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowUp') next = (index + tabs.length - 1) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    showSection(tabs[next].dataset.section);
+    tabs[next].focus();
 });
 
 async function loadHistory(page) {
@@ -114,7 +131,8 @@ function editProduct(product) {
     productForm.elements.id.readOnly = true;
     document.getElementById('product-form-title').textContent = 'Editar producto';
     document.getElementById('cancel-edit').hidden = false;
-    productForm.scrollIntoView({ behavior: 'smooth' });
+    showSection('product-form');
+    productForm.elements.name.focus();
 }
 
 function renderAdminProducts() {
