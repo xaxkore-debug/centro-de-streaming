@@ -16,7 +16,13 @@ const historyList = document.getElementById('purchase-history');
 const historyMessage = document.getElementById('history-message');
 const historyPrevious = document.getElementById('history-previous');
 const historyNext = document.getElementById('history-next');
+const transferForm = document.getElementById('transfer-account-form');
+const transferMessage = document.getElementById('transfer-account-message');
+const transferList = document.getElementById('transfer-accounts');
+const checkoutSettingsForm = document.getElementById('checkout-settings-form');
+const checkoutSettingsMessage = document.getElementById('checkout-settings-message');
 let editingId = null;
+let editingTransferId = null;
 let productRows = [];
 let socialRows = [];
 let sessionGeneration = 0;
@@ -190,11 +196,79 @@ function fillSocialForm() {
     socialForm.elements.image_file.value = '';
 }
 
+function resetTransferForm() {
+    editingTransferId = null;
+    transferForm.reset();
+    document.getElementById('transfer-account-title').textContent = 'Agregar cuenta';
+    document.getElementById('cancel-transfer-edit').hidden = true;
+}
+
+function renderTransferAccounts(accounts) {
+    transferList.replaceChildren();
+    if (!accounts.length) {
+        transferList.textContent = 'No hay cuentas configuradas.';
+        return;
+    }
+    for (const account of accounts) {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+        const info = document.createElement('div');
+        info.className = 'item-info';
+        const bank = document.createElement('strong');
+        bank.textContent = account.bank_name;
+        const details = document.createElement('p');
+        details.className = 'muted';
+        details.textContent = `${account.beneficiary} · ${account.account_number}`;
+        info.append(bank, details);
+        const edit = document.createElement('button');
+        edit.className = 'action-button';
+        edit.type = 'button';
+        edit.textContent = 'Editar';
+        edit.addEventListener('click', () => {
+            editingTransferId = account.id;
+            for (const field of ['bank_name', 'beneficiary', 'account_number']) {
+                transferForm.elements[field].value = account[field];
+            }
+            document.getElementById('transfer-account-title').textContent = 'Editar cuenta';
+            document.getElementById('cancel-transfer-edit').hidden = false;
+            transferForm.elements.bank_name.focus();
+        });
+        const remove = document.createElement('button');
+        remove.className = 'action-button';
+        remove.type = 'button';
+        remove.textContent = 'Eliminar';
+        remove.addEventListener('click', async () => {
+            if (!window.confirm(`¿Eliminar la cuenta de ${account.bank_name}?`)) return;
+            remove.disabled = true;
+            try {
+                const { data, error } = await Store.client.from('transfer_accounts').delete().eq('id', account.id).select('id');
+                if (error) throw error;
+                if (!data.length) throw new Error('No se eliminó la cuenta. Comprueba los permisos.');
+                if (editingTransferId === account.id) resetTransferForm();
+                await loadTransferAccounts();
+                Store.showMessage(transferMessage, 'Cuenta eliminada.');
+            } catch (error) {
+                Store.showMessage(transferMessage, `No se pudo eliminar o actualizar la lista: ${error.message}`, true);
+            } finally { remove.disabled = false; }
+        });
+        row.append(info, edit, remove);
+        transferList.append(row);
+    }
+}
+
+async function loadTransferAccounts() {
+    const { data, error } = await Store.client.from('transfer_accounts').select('*').order('created_at');
+    if (error) throw error;
+    renderTransferAccounts(data);
+}
+
 async function loadAdminData() {
-    const [products, social, branding] = await Promise.all([
+    const [products, social, branding, transfers, checkoutSettings] = await Promise.all([
         Store.client.from('products').select('*').order('created_at'),
         Store.client.from('social_links').select('*'),
-        Store.client.from('store_branding').select('*')
+        Store.client.from('store_branding').select('*'),
+        Store.client.from('transfer_accounts').select('*').order('created_at'),
+        Store.client.from('checkout_settings').select('whatsapp_number').eq('id', 1).maybeSingle()
     ]);
     if (products.error) throw products.error;
     if (social.error) throw social.error;
@@ -202,6 +276,18 @@ async function loadAdminData() {
     socialRows = social.data;
     renderAdminProducts();
     fillSocialForm();
+    for (const field of transferForm.querySelectorAll('input, button')) field.disabled = Boolean(transfers.error);
+    for (const field of checkoutSettingsForm.querySelectorAll('input, button')) field.disabled = Boolean(checkoutSettings.error);
+    if (transfers.error) Store.showMessage(transferMessage, `No se pudieron cargar las cuentas: ${transfers.error.message}. Recarga el panel para reintentar.`, true);
+    else {
+        renderTransferAccounts(transfers.data);
+        Store.showMessage(transferMessage, '');
+    }
+    if (checkoutSettings.error) Store.showMessage(checkoutSettingsMessage, `No se pudo cargar WhatsApp: ${checkoutSettings.error.message}. Recarga el panel para reintentar.`, true);
+    else {
+        checkoutSettingsForm.elements.whatsapp_number.value = checkoutSettings.data?.whatsapp_number || '';
+        Store.showMessage(checkoutSettingsMessage, '');
+    }
     for (const kind of ['logo', 'banner', 'background']) {
         const form = document.getElementById(`${kind}-form`);
         const notice = document.getElementById(`${kind}-message`);
@@ -346,6 +432,49 @@ for (const kind of ['logo', 'banner', 'background']) {
     });
 }
 
+checkoutSettingsForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = checkoutSettingsForm.querySelector('[type=submit]');
+    button.disabled = true;
+    try {
+        const number = checkoutSettingsForm.elements.whatsapp_number.value.trim();
+        if (!/^[1-9][0-9]{7,14}$/.test(number)) throw new Error('Escribe el código de país y el número, solo con dígitos.');
+        const { data, error } = await Store.client.from('checkout_settings').upsert({ id: 1, whatsapp_number: number }).select('id');
+        if (error) throw error;
+        if (!data.length) throw new Error('No se guardó WhatsApp. Comprueba los permisos.');
+        Store.showMessage(checkoutSettingsMessage, 'WhatsApp para pedidos guardado.');
+    } catch (error) {
+        Store.showMessage(checkoutSettingsMessage, `No se pudo guardar WhatsApp: ${error.message}`, true);
+    } finally { button.disabled = false; }
+});
+
+document.getElementById('cancel-transfer-edit').addEventListener('click', resetTransferForm);
+transferForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = transferForm.querySelector('[type=submit]');
+    button.disabled = true;
+    let saved = false;
+    try {
+        const row = {};
+        for (const field of ['bank_name', 'beneficiary', 'account_number']) row[field] = transferForm.elements[field].value.trim();
+        if (!row.bank_name || !row.beneficiary || !row.account_number) throw new Error('Completa todos los datos de la cuenta.');
+        const operation = editingTransferId
+            ? Store.client.from('transfer_accounts').update(row).eq('id', editingTransferId)
+            : Store.client.from('transfer_accounts').insert(row);
+        const { data, error } = await operation.select('id');
+        if (error) throw error;
+        if (!data.length) throw new Error('No se guardó la cuenta. Comprueba los permisos.');
+        saved = true;
+        resetTransferForm();
+        await loadTransferAccounts();
+        Store.showMessage(transferMessage, 'Cuenta guardada.');
+    } catch (error) {
+        Store.showMessage(transferMessage, saved
+            ? `La cuenta se guardó, pero no se pudo actualizar la lista: ${error.message}`
+            : `No se pudo guardar la cuenta: ${error.message}`, true);
+    } finally { button.disabled = false; }
+});
+
 loginForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (!Store.client) return Store.showMessage(adminMessage, Store.configurationError(), true);
@@ -368,6 +497,11 @@ logoutButton.addEventListener('click', async () => {
         const { error } = await Store.client.auth.signOut();
         if (error) throw error;
         resetProductForm();
+        resetTransferForm();
+        checkoutSettingsForm.reset();
+        transferList.replaceChildren();
+        Store.showMessage(transferMessage, '');
+        Store.showMessage(checkoutSettingsMessage, '');
         emailForm.reset();
         passwordForm.reset();
         await showSession(null);

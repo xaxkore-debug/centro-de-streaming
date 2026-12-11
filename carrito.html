@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Carrito - Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="site.css?v=6">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="carrito.js"></script>
+    <script defer src="carrito.js?v=2"></script>
 </head>
 <body class="page-mode">
     <main class="page">
@@ -17,7 +17,19 @@
         <section class="panel">
             <div id="cart-items" class="item-list"></div>
             <p id="cart-total" class="total"></p>
-            <p class="muted">El carrito se guarda en este navegador. Es una lista de demostración: aún no se procesan pedidos ni pagos y los precios deben confirmarse antes de comprar.</p>
+            <p class="muted">El carrito se guarda en este navegador. Los precios se comprueban al continuar.</p>
+            <button id="checkout-button" class="btn btn-register" type="button" disabled>Comprar por transferencia</button>
+        </section>
+        <section id="checkout-panel" class="panel" hidden>
+            <h2>Transferencia bancaria</h2>
+            <p class="muted">La transferencia se hace fuera de esta página. Confirma los precios con el vendedor antes de transferir. El pago no se confirma automáticamente: envía el pedido y el comprobante por WhatsApp para que el vendedor los verifique.</p>
+            <label>Cuenta para recibir la transferencia
+                <select id="checkout-account"></select>
+            </label>
+            <p id="checkout-account-details"></p>
+            <p id="checkout-total" class="total"></p>
+            <a id="checkout-whatsapp" class="btn btn-register" target="_blank" rel="noopener noreferrer">Abrir WhatsApp con el pedido</a>
+            <p class="muted">Adjunta el comprobante y envía el mensaje desde WhatsApp. Abrir WhatsApp no registra ni confirma una compra.</p>
         </section>
         <section class="panel">
             <h2>Beneficios</h2>

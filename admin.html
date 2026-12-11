@@ -8,7 +8,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="admin.js?v=5"></script>
+    <script defer src="admin.js?v=6"></script>
 </head>
 <body class="page-mode">
     <main class="page">
@@ -30,6 +30,7 @@
                 <button id="tab-appearance" class="action-button" type="button" role="tab" data-section="appearance" aria-controls="panel-appearance" aria-selected="false" tabindex="-1">Apariencia y redes</button>
                 <button id="tab-product-form" class="action-button" type="button" role="tab" data-section="product-form" aria-controls="panel-product-form" aria-selected="false" tabindex="-1">Agregar producto</button>
                 <button id="tab-products" class="action-button" type="button" role="tab" data-section="products" aria-controls="panel-products" aria-selected="true">Productos guardados</button>
+                <button id="tab-transfers" class="action-button" type="button" role="tab" data-section="transfers" aria-controls="panel-transfers" aria-selected="false" tabindex="-1">Transferencias</button>
                 <button id="tab-history" class="action-button" type="button" role="tab" data-section="history" aria-controls="panel-history" aria-selected="false" tabindex="-1">Historial de usuarios</button>
             </div>
             <div class="admin-panels">
@@ -108,6 +109,27 @@
                 </form>
             </section>
             <section id="panel-products" class="panel" role="tabpanel" aria-labelledby="tab-products" data-admin-panel="products" tabindex="0"><h2>Productos guardados</h2><div id="admin-products" class="item-list"></div></section>
+            <section id="panel-transfers" class="panel" role="tabpanel" aria-labelledby="tab-transfers" data-admin-panel="transfers" hidden>
+                <h2>Transferencias</h2>
+                <p class="muted">Estos datos serán públicos para los clientes. No escribas NIP, CVV ni contraseñas. Comprueba los precios en el catálogo y verifica cada depósito en tu banco antes de entregar el pedido.</p>
+                <form id="checkout-settings-form" class="editor-form">
+                    <label>WhatsApp para pedidos (código de país y número, solo dígitos)
+                        <input name="whatsapp_number" type="tel" inputmode="numeric" pattern="[1-9][0-9]{7,14}" maxlength="15" placeholder="Ejemplo: 525512345678" required>
+                    </label>
+                    <p id="checkout-settings-message" class="notice" role="status"></p>
+                    <div><button class="btn btn-register" type="submit">Guardar WhatsApp</button></div>
+                </form>
+                <form id="transfer-account-form" class="editor-form account-form">
+                    <h3 id="transfer-account-title">Agregar cuenta</h3>
+                    <label>Banco <input name="bank_name" maxlength="100" required></label>
+                    <label>Beneficiario <input name="beneficiary" maxlength="160" required></label>
+                    <label>CLABE, cuenta o número de tarjeta para recibir <input name="account_number" maxlength="100" required></label>
+                    <p id="transfer-account-message" class="notice" role="status"></p>
+                    <div class="form-actions"><button class="btn btn-register" type="submit">Guardar cuenta</button><button id="cancel-transfer-edit" class="action-button" type="button" hidden>Cancelar edición</button></div>
+                </form>
+                <h3 class="account-form">Cuentas disponibles</h3>
+                <div id="transfer-accounts" class="item-list"></div>
+            </section>
             <section id="panel-history" class="panel" role="tabpanel" aria-labelledby="tab-history" data-admin-panel="history" tabindex="0" hidden>
                 <h2>Historial de usuarios</h2>
                 <p class="muted">Aquí aparecerán las compras confirmadas cuando se integre el sistema de pagos. Los descuentos aún no están disponibles.</p>
