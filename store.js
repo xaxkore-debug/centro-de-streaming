@@ -2,13 +2,57 @@
 
 const catalogMessage = document.getElementById('catalog-message');
 const socialMessage = document.getElementById('social-message');
+const brandingMessage = document.getElementById('branding-message');
 const grid = document.getElementById('products-grid');
 const search = document.getElementById('product-search');
 const socialNames = ['Facebook', 'Twitter', 'Instagram', 'WhatsApp', 'TikTok', 'Telegram'];
 let productSnapshot = null;
 let socialSnapshot = null;
+let brandingSnapshot = null;
 let catalogLoadFailed = false;
 let refreshInProgress = false;
+let brandingQueryError = '';
+const brandingImageErrors = new Set();
+
+function showBrandingErrors() {
+    const errors = [...brandingImageErrors];
+    const message = brandingQueryError || (errors.length ? `No se pudo cargar la imagen: ${errors.join(', ')}.` : '');
+    Store.showMessage(brandingMessage, message, Boolean(message));
+}
+
+function renderBranding(rows) {
+    for (const kind of ['logo', 'banner']) {
+        const row = rows.find(item => item.kind === kind);
+        const image = document.getElementById(`${kind}-image`);
+        const defaultLogo = document.getElementById('logo-default');
+        const banner = document.getElementById('header-banner');
+        const setVisible = visible => {
+            image.hidden = !visible;
+            if (kind === 'logo') defaultLogo.hidden = visible;
+            else banner.classList.toggle('has-image', visible);
+        };
+        brandingImageErrors.delete(kind);
+        setVisible(false);
+        image.onload = null;
+        image.onerror = null;
+        if (row?.image_url && Store.validUrl(row.image_url)) {
+            image.onload = () => {
+                setVisible(true);
+                brandingImageErrors.delete(kind);
+                showBrandingErrors();
+            };
+            image.onerror = () => {
+                setVisible(false);
+                brandingImageErrors.add(kind);
+                showBrandingErrors();
+            };
+            image.src = row.image_url;
+        } else {
+            image.removeAttribute('src');
+        }
+    }
+    showBrandingErrors();
+}
 
 function iconUrl(name) {
     const colors = ['#1877f2', '#222222', '#c13584', '#25d366', '#111111', '#229ed9'];
@@ -161,6 +205,22 @@ async function refreshStore() {
                     Store.showMessage(socialMessage, '');
                 } catch (error) {
                     Store.showMessage(socialMessage, `No se pudieron actualizar las redes sociales: ${error.message}`, true);
+                }
+            })(),
+            (async () => {
+                try {
+                    const { data, error } = await Store.client.from('store_branding').select('*').order('kind');
+                    if (error) throw error;
+                    const snapshot = JSON.stringify(data);
+                    brandingQueryError = '';
+                    if (snapshot !== brandingSnapshot || brandingImageErrors.size) {
+                        renderBranding(data);
+                        brandingSnapshot = snapshot;
+                    }
+                    showBrandingErrors();
+                } catch (error) {
+                    brandingQueryError = `No se pudo actualizar el logo y el encabezado: ${error.message}. Se conserva el diseño anterior.`;
+                    showBrandingErrors();
                 }
             })()
         ]);

@@ -8,6 +8,8 @@ const loginPanel = document.getElementById('admin-login');
 const loginForm = document.getElementById('admin-login-form');
 const productForm = document.getElementById('product-form');
 const socialForm = document.getElementById('social-form');
+const emailForm = document.getElementById('email-form');
+const passwordForm = document.getElementById('password-form');
 const productList = document.getElementById('admin-products');
 const logoutButton = document.getElementById('admin-logout');
 let editingId = null;
@@ -90,9 +92,10 @@ function fillSocialForm() {
 }
 
 async function loadAdminData() {
-    const [products, social] = await Promise.all([
+    const [products, social, branding] = await Promise.all([
         Store.client.from('products').select('*').order('created_at'),
-        Store.client.from('social_links').select('*')
+        Store.client.from('social_links').select('*'),
+        Store.client.from('store_branding').select('*')
     ]);
     if (products.error) throw products.error;
     if (social.error) throw social.error;
@@ -100,6 +103,18 @@ async function loadAdminData() {
     socialRows = social.data;
     renderAdminProducts();
     fillSocialForm();
+    for (const kind of ['logo', 'banner']) {
+        const form = document.getElementById(`${kind}-form`);
+        const notice = document.getElementById(`${kind}-message`);
+        for (const field of form.querySelectorAll('input, button')) field.disabled = Boolean(branding.error);
+        if (branding.error) {
+            Store.showMessage(notice, `No se pudieron cargar las imágenes: ${branding.error.message}. Recarga el panel para reintentar.`, true);
+        } else {
+            const row = branding.data.find(item => item.kind === kind);
+            form.elements.image_url.value = row?.image_url || '';
+            Store.showMessage(notice, '');
+        }
+    }
 }
 
 async function loadProducts() {
@@ -151,6 +166,76 @@ async function imageUrl(form) {
     return Store.client.storage.from('store-images').getPublicUrl(path).data.publicUrl;
 }
 
+async function verifyCurrentPassword(password) {
+    const { data, error } = await Store.client.auth.getUser();
+    if (error) throw error;
+    if (!data.user?.email) throw new Error('No hay una sesión con correo electrónico.');
+    const result = await Store.client.auth.signInWithPassword({ email: data.user.email, password });
+    if (result.error) throw result.error;
+    if (result.data.user?.id !== data.user.id) throw new Error('No se pudo verificar la cuenta actual.');
+}
+
+for (const form of [emailForm, passwordForm]) {
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const isEmail = form === emailForm;
+        const notice = document.getElementById(isEmail ? 'email-message' : 'password-message');
+        const buttons = [emailForm, passwordForm].map(item => item.querySelector('[type=submit]'));
+        buttons.forEach(button => { button.disabled = true; });
+        Store.showMessage(notice, 'Verificando...');
+        try {
+            if (!isEmail && form.elements.new_password.value !== form.elements.confirm_password.value) {
+                throw new Error('Las contraseñas nuevas no coinciden.');
+            }
+            await verifyCurrentPassword(form.elements.current_password.value);
+            const attributes = isEmail
+                ? { email: form.elements.email.value.trim() }
+                : { password: form.elements.new_password.value };
+            const { data, error } = await Store.client.auth.updateUser(attributes);
+            if (error) throw error;
+            if (!data.user) throw new Error('No se recibió la cuenta actualizada.');
+            document.getElementById('admin-email').textContent = data.user.email || '';
+            form.reset();
+            Store.showMessage(notice, isEmail && data.user.email !== attributes.email
+                ? 'Cambio solicitado. Sigue las instrucciones de confirmación enviadas por Supabase antes de usar el nuevo correo.'
+                : isEmail ? 'Correo actualizado.' : 'Contraseña actualizada.');
+        } catch (error) {
+            Store.showMessage(notice, `No se pudo actualizar la cuenta: ${error.message}`, true);
+        } finally {
+            form.elements.current_password.value = '';
+            if (!isEmail) {
+                form.elements.new_password.value = '';
+                form.elements.confirm_password.value = '';
+            }
+            buttons.forEach(button => { button.disabled = false; });
+        }
+    });
+}
+
+for (const kind of ['logo', 'banner']) {
+    const form = document.getElementById(`${kind}-form`);
+    const notice = document.getElementById(`${kind}-message`);
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = form.querySelector('[type=submit]');
+        button.disabled = true;
+        Store.showMessage(notice, 'Guardando...');
+        try {
+            const image_url = await imageUrl(form);
+            const { data, error } = await Store.client.from('store_branding').upsert({ kind, image_url }).select('kind');
+            if (error) throw error;
+            if (!data.length) throw new Error('No se guardó la imagen. Comprueba los permisos.');
+            form.elements.image_url.value = image_url || '';
+            form.elements.image_file.value = '';
+            Store.showMessage(notice, 'Imagen guardada. La tienda se actualizará automáticamente.');
+        } catch (error) {
+            Store.showMessage(notice, `No se pudo guardar la imagen: ${error.message}`, true);
+        } finally {
+            button.disabled = false;
+        }
+    });
+}
+
 loginForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (!Store.client) return Store.showMessage(adminMessage, Store.configurationError(), true);
@@ -173,6 +258,8 @@ logoutButton.addEventListener('click', async () => {
         const { error } = await Store.client.auth.signOut();
         if (error) throw error;
         resetProductForm();
+        emailForm.reset();
+        passwordForm.reset();
         await showSession(null);
         Store.showMessage(adminMessage, 'Sesión cerrada.');
     } catch (error) { Store.showMessage(adminMessage, `No se pudo cerrar sesión: ${error.message}`, true); }
