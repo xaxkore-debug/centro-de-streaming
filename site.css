@@ -13,8 +13,6 @@
 .support-button { position: fixed; z-index: 100; bottom: calc(64px + env(safe-area-inset-bottom)); left: 12px; padding: 10px 14px; border: 1px solid #5bda89; border-radius: 24px; background: #126b38; color: white; font: inherit; cursor: pointer; }
 .store-mode.custom-background .main-container { background: transparent; }
 .banner-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.header-banner.has-image::before, .header-banner.has-image::after { display: none; }
-.header-banner.has-image .store-name { color: white; text-shadow: 0 1px 5px #000, 0 1px 10px #000; }
 .logo-image { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .store-mode { padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
 .notice { color: #decaff; margin: 10px 0; line-height: 1.5; }

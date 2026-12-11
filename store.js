@@ -26,12 +26,8 @@ function renderBranding(rows) {
     for (const kind of ['logo', 'banner']) {
         const row = rows.find(item => item.kind === kind);
         const image = document.getElementById(`${kind}-image`);
-        const defaultLogo = document.getElementById('logo-default');
-        const banner = document.getElementById('header-banner');
         const setVisible = visible => {
             image.hidden = !visible;
-            if (kind === 'logo') defaultLogo.hidden = visible;
-            else banner.classList.toggle('has-image', visible);
         };
         brandingImageErrors.delete(kind);
         setVisible(false);

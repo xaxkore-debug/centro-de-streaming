@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css?v=4">
+    <link rel="stylesheet" href="site.css?v=6">
     <style>
         * {
             margin: 0;
@@ -18,9 +18,8 @@
             color: #fff;
         }
 
-        /* Header con decoración navideña */
         .header-banner {
-            background: linear-gradient(135deg, #f5deb3 0%, #faf0e6 50%, #f5deb3 100%);
+            background: #292929;
             position: relative;
             height: 270px;
             display: flex;
@@ -28,27 +27,6 @@
             align-items: center;
             justify-content: center;
             overflow: hidden;
-        }
-
-        .header-banner::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 20px;
-            background: repeating-linear-gradient(90deg, #ffd700 0px, #ffd700 20px, transparent 20px, transparent 40px);
-            opacity: 0.6;
-        }
-
-        .header-banner::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            height: 80px;
-            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><path d="M0 10 Q5 5 10 10 T20 10 T30 10 T40 10 T50 10 T60 10 T70 10 T80 10 T90 10 T100 10" fill="none" stroke="rgba(220,20,60,0.3)" stroke-width="0.5"/></svg>') repeat-x;
         }
 
         .logo-section {
@@ -63,19 +41,17 @@
         .logo {
             width: 140px;
             height: 140px;
-            background: #000;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 80px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
         }
 
         .store-name {
             font-size: 32px;
             font-weight: 700;
-            color: #1a1a1a;
+            color: white;
+            text-shadow: 0 1px 5px #000, 0 1px 10px #000;
             letter-spacing: 2px;
         }
 
@@ -229,7 +205,6 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 60px;
             position: relative;
         }
 
@@ -454,7 +429,7 @@
     <div class="header-banner" id="header-banner">
         <img id="banner-image" class="banner-image" alt="" hidden>
         <div class="logo-section">
-            <div class="logo"><span id="logo-default">🐆</span><img id="logo-image" class="logo-image" alt="Logo de Centro de Streaming" hidden></div>
+            <div class="logo"><img id="logo-image" class="logo-image" alt="Logo de Centro de Streaming" hidden></div>
             <div class="store-name">Centro de Streaming</div>
             <button class="rating-btn">⭐ 5.0 · 0 reseñas</button>
         </div>
@@ -815,6 +790,6 @@
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="store.js?v=4"></script>
+    <script defer src="store.js?v=6"></script>
 </body>
 </html>
