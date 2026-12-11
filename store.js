@@ -12,6 +12,8 @@ let brandingSnapshot = null;
 let catalogLoadFailed = false;
 let refreshInProgress = false;
 let brandingQueryError = '';
+let supportUrl = '';
+let backgroundLoadVersion = 0;
 const brandingImageErrors = new Set();
 
 function showBrandingErrors() {
@@ -51,6 +53,37 @@ function renderBranding(rows) {
             image.removeAttribute('src');
         }
     }
+    const row = rows.find(item => item.kind === 'background');
+    const version = ++backgroundLoadVersion;
+    const body = document.body;
+    brandingImageErrors.delete('fondo');
+    if (!row) {
+        body.classList.remove('custom-background');
+        for (const property of ['background-color', 'background-image', 'background-size', 'background-repeat']) {
+            body.style.removeProperty(property);
+        }
+    } else {
+        body.classList.add('custom-background');
+        body.style.backgroundColor = row.background_color;
+        body.style.backgroundImage = 'none';
+        body.style.backgroundRepeat = 'repeat-y';
+        body.style.backgroundSize = '100% auto';
+        if (row.background_mode === 'image' && Store.validUrl(row.image_url)) {
+            const image = new Image();
+            image.onload = () => {
+                if (version !== backgroundLoadVersion) return;
+                body.style.backgroundImage = `url("${new URL(row.image_url).href.replace(/"/g, '%22')}")`;
+                brandingImageErrors.delete('fondo');
+                showBrandingErrors();
+            };
+            image.onerror = () => {
+                if (version !== backgroundLoadVersion) return;
+                brandingImageErrors.add('fondo');
+                showBrandingErrors();
+            };
+            image.src = row.image_url;
+        }
+    }
     showBrandingErrors();
 }
 
@@ -65,6 +98,8 @@ function iconUrl(name) {
 function renderSocial(rows) {
     const container = document.getElementById('social-links');
     container.replaceChildren();
+    const whatsapp = rows.find(item => item.name === 'WhatsApp');
+    supportUrl = whatsapp && Store.validUrl(whatsapp.link_url) ? whatsapp.link_url : '';
     for (const name of socialNames) {
         const row = rows.find(item => item.name === name);
         const linked = row && Store.validUrl(row.link_url);
@@ -253,6 +288,19 @@ const authForm = document.getElementById('auth-form');
 const authMessage = document.getElementById('auth-message');
 let authMode = 'login';
 
+function openSupport(fromAuth = false) {
+    if (!supportUrl) {
+        const message = 'El soporte por WhatsApp aún no está disponible.';
+        if (fromAuth) Store.showMessage(authMessage, message, true);
+        else window.alert(message);
+        return;
+    }
+    window.open(supportUrl, '_blank', 'noopener,noreferrer');
+}
+
+document.getElementById('support-button').addEventListener('click', () => openSupport());
+document.getElementById('auth-help').addEventListener('click', () => openSupport(true));
+
 function openAuth(mode) {
     authMode = mode;
     authForm.reset();
@@ -281,6 +329,9 @@ authForm.addEventListener('submit', async event => {
     button.disabled = true;
     try {
         const credentials = { email: authForm.elements.email.value.trim(), password: authForm.elements.password.value };
+        if (authMode === 'register' && !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(credentials.email)) {
+            throw new Error('Introduce un correo con un dominio válido, por ejemplo nombre@ejemplo.com.');
+        }
         const result = authMode === 'login'
             ? await Store.client.auth.signInWithPassword(credentials)
             : await Store.client.auth.signUp(credentials);

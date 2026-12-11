@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Administración - Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css?v=3">
+    <link rel="stylesheet" href="site.css?v=4">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="admin.js?v=3"></script>
+    <script defer src="admin.js?v=4"></script>
 </head>
 <body class="page-mode">
     <main class="page">
@@ -25,7 +25,13 @@
             </form>
         </section>
         <div id="admin-content" hidden>
-            <section class="panel">
+            <nav id="admin-navigation" class="form-actions admin-navigation" aria-label="Secciones de administración">
+                <button class="action-button" type="button" data-section="account" aria-pressed="false">Correo y contraseña</button>
+                <button class="action-button" type="button" data-section="appearance" aria-pressed="false">Apariencia y redes</button>
+                <button class="action-button" type="button" data-section="products" aria-pressed="true">Productos</button>
+                <button class="action-button" type="button" data-section="history" aria-pressed="false">Historial de usuarios</button>
+            </nav>
+            <section class="panel" data-admin-panel="account" hidden>
                 <h2>Cuenta de administrador</h2>
                 <p class="muted">El usuario para entrar es tu correo. Para modificarlo o cambiar la contraseña, introduce tu contraseña actual. Supabase puede solicitar confirmación del cambio de correo.</p>
                 <form id="email-form" class="editor-form">
@@ -42,7 +48,7 @@
                     <div><button class="btn btn-register" type="submit">Cambiar contraseña</button></div>
                 </form>
             </section>
-            <section class="panel">
+            <section class="panel" data-admin-panel="appearance" hidden>
                 <h2>Logo y encabezado</h2>
                 <p class="muted">PNG, JPEG, WebP o GIF de hasta 5 MB. Puedes usar un enlace o subir una imagen. Deja ambos campos vacíos para volver a la imagen predeterminada.</p>
                 <form id="logo-form" class="editor-form">
@@ -59,8 +65,18 @@
                     <p id="banner-message" class="notice" role="status"></p>
                     <div><button class="btn btn-register" type="submit">Guardar encabezado</button></div>
                 </form>
+                <form id="background-form" class="editor-form account-form">
+                    <h3>Fondo de la página</h3>
+                    <label>Tipo de fondo <select name="background_mode"><option value="color">Color sólido</option><option value="image">Imagen repetida verticalmente</option></select></label>
+                    <label>Color de fondo <input name="background_color" type="color" value="#2a2a2a"></label>
+                    <label>Enlace a imagen <input name="image_url" type="url" placeholder="https://..."></label>
+                    <label>O subir imagen <input name="image_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+                    <p class="muted">La imagen cubre el ancho de la página y se repite hacia abajo. El color se usa también mientras carga la imagen.</p>
+                    <p id="background-message" class="notice" role="status"></p>
+                    <div><button class="btn btn-register" type="submit">Guardar fondo</button></div>
+                </form>
             </section>
-            <section class="panel">
+            <section class="panel" data-admin-panel="products">
                 <h2 id="product-form-title">Agregar producto</h2>
                 <form id="product-form" class="editor-form">
                     <label>ID único <input name="id" maxlength="80" pattern="[A-Za-z0-9_\-]+" required></label>
@@ -75,8 +91,8 @@
                     <div class="form-actions"><button class="btn btn-register" type="submit">Guardar producto</button><button id="cancel-edit" class="action-button" type="button" hidden>Cancelar edición</button></div>
                 </form>
             </section>
-            <section class="panel"><h2>Productos</h2><div id="admin-products" class="item-list"></div></section>
-            <section class="panel">
+            <section class="panel" data-admin-panel="products"><h2>Productos</h2><div id="admin-products" class="item-list"></div></section>
+            <section class="panel" data-admin-panel="appearance" hidden>
                 <h2>Redes sociales</h2>
                 <form id="social-form" class="editor-form">
                     <label>Red social <select name="name"><option>Facebook</option><option>Twitter</option><option>Instagram</option><option>WhatsApp</option><option>TikTok</option><option>Telegram</option></select></label>
@@ -87,6 +103,16 @@
                     <p id="social-save-message" class="notice" role="status"></p>
                     <div><button class="btn btn-register" type="submit">Guardar red social</button></div>
                 </form>
+            </section>
+            <section class="panel" data-admin-panel="history" hidden>
+                <h2>Historial de usuarios</h2>
+                <p class="muted">Aquí aparecerán las compras confirmadas cuando se integre el sistema de pagos. Los descuentos aún no están disponibles.</p>
+                <p id="history-message" class="notice" role="status"></p>
+                <div id="purchase-history" class="item-list"></div>
+                <div class="form-actions account-form">
+                    <button id="history-previous" class="action-button" type="button" disabled>Anterior</button>
+                    <button id="history-next" class="action-button" type="button" disabled>Siguiente</button>
+                </div>
             </section>
         </div>
     </main>

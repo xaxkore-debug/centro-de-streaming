@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css?v=3">
+    <link rel="stylesheet" href="site.css?v=4">
     <style>
         * {
             margin: 0;
@@ -22,7 +22,7 @@
         .header-banner {
             background: linear-gradient(135deg, #f5deb3 0%, #faf0e6 50%, #f5deb3 100%);
             position: relative;
-            height: 220px;
+            height: 270px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -61,14 +61,14 @@
         }
 
         .logo {
-            width: 100px;
-            height: 100px;
+            width: 140px;
+            height: 140px;
             background: #000;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 60px;
+            font-size: 80px;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
         }
 
@@ -98,7 +98,7 @@
         .main-container {
             background: #2a2a2a;
             padding: 30px 20px;
-            min-height: calc(100vh - 220px);
+            min-height: calc(100vh - 270px);
         }
 
         .content-wrapper {
@@ -410,9 +410,9 @@
             }
 
             .logo {
-                width: 80px;
-                height: 80px;
-                font-size: 48px;
+                width: 110px;
+                height: 110px;
+                font-size: 60px;
             }
         }
 
@@ -473,7 +473,6 @@
                     <button class="btn btn-login" id="login-button" type="button">Entrar</button>
                     <button class="btn btn-register" id="register-button" type="button">Registrarse</button>
                     <button class="btn btn-login" id="logout-button" type="button" hidden>Salir</button>
-                    <a class="btn btn-login" href="admin.html">Administración</a>
                 </div>
             </div>
 
@@ -797,12 +796,14 @@
     </div>
 
     <nav id="social-links" class="social-links" aria-label="Redes sociales"></nav>
+    <button id="support-button" class="support-button" type="button">💬 Soporte</button>
     <dialog id="auth-dialog">
         <form id="auth-form">
             <h2 id="auth-title">Iniciar sesión</h2>
             <label>Correo electrónico <input name="email" type="email" autocomplete="email" required></label>
             <label>Contraseña <input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
             <p id="auth-message" class="notice" role="status"></p>
+            <button id="auth-help" class="action-button" type="button">Ayuda con mi contraseña</button>
             <div class="form-actions"><button class="btn btn-register" type="submit">Continuar</button><button class="btn btn-login" type="button" id="close-auth">Cancelar</button></div>
         </form>
     </dialog>
@@ -814,6 +815,6 @@
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="store.js?v=3"></script>
+    <script defer src="store.js?v=4"></script>
 </body>
 </html>

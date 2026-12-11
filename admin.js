@@ -12,9 +12,90 @@ const emailForm = document.getElementById('email-form');
 const passwordForm = document.getElementById('password-form');
 const productList = document.getElementById('admin-products');
 const logoutButton = document.getElementById('admin-logout');
+const historyList = document.getElementById('purchase-history');
+const historyMessage = document.getElementById('history-message');
+const historyPrevious = document.getElementById('history-previous');
+const historyNext = document.getElementById('history-next');
 let editingId = null;
 let productRows = [];
 let socialRows = [];
+let sessionGeneration = 0;
+let historyPage = 0;
+let historyHasNext = false;
+let historyLoading = false;
+
+function showSection(section) {
+    document.querySelectorAll('[data-admin-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.adminPanel !== section;
+    });
+    document.querySelectorAll('#admin-navigation [data-section]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.section === section));
+    });
+}
+
+document.getElementById('admin-navigation').addEventListener('click', event => {
+    const button = event.target.closest('button[data-section]');
+    if (!button) return;
+    showSection(button.dataset.section);
+    if (button.dataset.section === 'history') loadHistory(0);
+});
+
+async function loadHistory(page) {
+    if (historyLoading) return;
+    historyLoading = true;
+    const generation = sessionGeneration;
+    historyPrevious.disabled = true;
+    historyNext.disabled = true;
+    Store.showMessage(historyMessage, 'Cargando historial...');
+    try {
+        const pageSize = 50;
+        const { data, error } = await Store.client.from('purchase_history')
+            .select('buyer_email,products,subtotal,discount_amount,discount_code,total,purchased_at,payment_reference')
+            .order('purchased_at', { ascending: false }).range(page * pageSize, page * pageSize + pageSize);
+        if (error) throw error;
+        if (generation !== sessionGeneration) return;
+        const fragment = document.createDocumentFragment();
+        for (const purchase of data.slice(0, pageSize)) {
+            const date = new Date(purchase.purchased_at);
+            if (!Array.isArray(purchase.products) || Number.isNaN(date.getTime()) ||
+                purchase.products.some(item => !item || typeof item.name !== 'string' ||
+                    !Number.isSafeInteger(item.quantity) || item.quantity < 1)) {
+                throw new Error('Un registro de compra tiene datos inválidos.');
+            }
+            const row = document.createElement('div');
+            row.className = 'list-item';
+            const info = document.createElement('div');
+            info.className = 'item-info';
+            const name = document.createElement('strong');
+            name.textContent = purchase.buyer_email;
+            const details = document.createElement('p');
+            details.className = 'muted';
+            const products = purchase.products.map(item => `${item.name} × ${item.quantity}`).join(', ');
+            const discount = purchase.discount_code ? ` (${purchase.discount_code})` : '';
+            details.textContent = `${date.toLocaleString()} · ${products} · Subtotal ${Store.money(purchase.subtotal)} · Descuento ${Store.money(purchase.discount_amount)}${discount} · Total ${Store.money(purchase.total)} · Pago ${purchase.payment_reference}`;
+            info.append(name, details);
+            row.append(info);
+            fragment.append(row);
+        }
+        historyList.replaceChildren(fragment);
+        historyPage = page;
+        historyHasNext = data.length > pageSize;
+        Store.showMessage(historyMessage, data.length ? '' : 'No hay compras confirmadas en esta página.');
+    } catch (error) {
+        if (generation === sessionGeneration) {
+            Store.showMessage(historyMessage, `No se pudo cargar el historial: ${error.message}`, true);
+        }
+    } finally {
+        historyLoading = false;
+        if (generation === sessionGeneration) {
+            historyPrevious.disabled = historyPage === 0;
+            historyNext.disabled = !historyHasNext;
+        }
+    }
+}
+
+historyPrevious.addEventListener('click', () => loadHistory(historyPage - 1));
+historyNext.addEventListener('click', () => loadHistory(historyPage + 1));
 
 function resetProductForm() {
     editingId = null;
@@ -103,15 +184,19 @@ async function loadAdminData() {
     socialRows = social.data;
     renderAdminProducts();
     fillSocialForm();
-    for (const kind of ['logo', 'banner']) {
+    for (const kind of ['logo', 'banner', 'background']) {
         const form = document.getElementById(`${kind}-form`);
         const notice = document.getElementById(`${kind}-message`);
-        for (const field of form.querySelectorAll('input, button')) field.disabled = Boolean(branding.error);
+        for (const field of form.querySelectorAll('input, select, button')) field.disabled = Boolean(branding.error);
         if (branding.error) {
             Store.showMessage(notice, `No se pudieron cargar las imágenes: ${branding.error.message}. Recarga el panel para reintentar.`, true);
         } else {
             const row = branding.data.find(item => item.kind === kind);
             form.elements.image_url.value = row?.image_url || '';
+            if (kind === 'background') {
+                form.elements.background_mode.value = row?.background_mode || 'color';
+                form.elements.background_color.value = row?.background_color || '#2a2a2a';
+            }
             Store.showMessage(notice, '');
         }
     }
@@ -132,6 +217,7 @@ async function loadSocialLinks() {
 }
 
 async function showSession(session) {
+    sessionGeneration++;
     adminContent.hidden = true;
     loginPanel.hidden = Boolean(session);
     logoutButton.hidden = !session;
@@ -212,7 +298,7 @@ for (const form of [emailForm, passwordForm]) {
     });
 }
 
-for (const kind of ['logo', 'banner']) {
+for (const kind of ['logo', 'banner', 'background']) {
     const form = document.getElementById(`${kind}-form`);
     const notice = document.getElementById(`${kind}-message`);
     form.addEventListener('submit', async event => {
@@ -222,7 +308,13 @@ for (const kind of ['logo', 'banner']) {
         Store.showMessage(notice, 'Guardando...');
         try {
             const image_url = await imageUrl(form);
-            const { data, error } = await Store.client.from('store_branding').upsert({ kind, image_url }).select('kind');
+            const row = { kind, image_url };
+            if (kind === 'background') {
+                row.background_mode = form.elements.background_mode.value;
+                row.background_color = form.elements.background_color.value;
+                if (row.background_mode === 'image' && !image_url) throw new Error('Elige una imagen para el fondo.');
+            }
+            const { data, error } = await Store.client.from('store_branding').upsert(row).select('kind');
             if (error) throw error;
             if (!data.length) throw new Error('No se guardó la imagen. Comprueba los permisos.');
             form.elements.image_url.value = image_url || '';
@@ -261,6 +353,13 @@ logoutButton.addEventListener('click', async () => {
         emailForm.reset();
         passwordForm.reset();
         await showSession(null);
+        showSection('products');
+        historyList.replaceChildren();
+        historyPage = 0;
+        historyHasNext = false;
+        historyPrevious.disabled = true;
+        historyNext.disabled = true;
+        Store.showMessage(historyMessage, '');
         Store.showMessage(adminMessage, 'Sesión cerrada.');
     } catch (error) { Store.showMessage(adminMessage, `No se pudo cerrar sesión: ${error.message}`, true); }
 });

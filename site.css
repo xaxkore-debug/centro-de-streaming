@@ -10,6 +10,8 @@
 .social-links a, .social-links span { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; }
 .social-links a:hover, .social-links a:focus-visible { background: #444; outline: 2px solid #c9b9ff; }
 .social-links img { display: block; width: 30px; height: 30px; object-fit: contain; border-radius: 50%; }
+.support-button { position: fixed; z-index: 100; bottom: calc(64px + env(safe-area-inset-bottom)); left: 12px; padding: 10px 14px; border: 1px solid #5bda89; border-radius: 24px; background: #126b38; color: white; font: inherit; cursor: pointer; }
+.store-mode.custom-background .main-container { background: transparent; }
 .banner-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .header-banner.has-image::before, .header-banner.has-image::after { display: none; }
 .header-banner.has-image .store-name { color: white; text-shadow: 0 1px 5px #000, 0 1px 10px #000; }
@@ -33,6 +35,8 @@ dialog input, .editor-form input, .editor-form textarea { width: 100%; padding: 
 .panel { background: #292929; border: 1px solid #444; border-radius: 12px; padding: 20px; margin: 20px 0; }
 .panel h2 { margin: 0 0 16px; }
 .editor-form { max-width: 650px; }
+.admin-navigation { margin: 20px 0; }
+.admin-navigation button[aria-pressed="true"] { border-color: #b7a4ff; background: #674bd1; }
 .account-form { margin-top: 24px; }
 .editor-form textarea { min-height: 90px; resize: vertical; }
 .item-list { display: grid; gap: 12px; }
