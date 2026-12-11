@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="site.css?v=2">
     <style>
         * {
             margin: 0;
@@ -132,6 +132,8 @@
         .purchase-buttons {
             display: flex;
             gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
         }
 
         .btn {
@@ -417,7 +419,7 @@
         /* Music player */
         .music-player {
             position: fixed;
-            bottom: 20px;
+            bottom: calc(64px + env(safe-area-inset-bottom));
             right: 20px;
             background: rgba(0, 0, 0, 0.8);
             border: 1px solid rgba(255, 255, 255, 0.1);
@@ -446,7 +448,7 @@
         }
     </style>
 </head>
-<body>
+<body class="store-mode">
     <a class="cart-link" href="carrito.html" aria-label="Ver carrito">🛒 <span id="cart-count">0</span></a>
     <!-- Header Banner -->
     <div class="header-banner">
@@ -484,6 +486,7 @@
 
             <!-- Products Grid -->
             <p id="catalog-message" class="notice" role="status"></p>
+            <p id="social-message" class="notice" role="status"></p>
             <div class="products-grid" id="products-grid">
                 <!-- PRIME VIDEO C/A -->
                 <div class="product-card">
@@ -809,6 +812,6 @@
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="store.js"></script>
+    <script defer src="store.js?v=2"></script>
 </body>
 </html>

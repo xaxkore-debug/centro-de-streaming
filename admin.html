@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Administración - Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="site.css?v=2">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="admin.js"></script>
+    <script defer src="admin.js?v=2"></script>
 </head>
 <body class="page-mode">
     <main class="page">
@@ -36,6 +36,7 @@
                     <label>Enlace a imagen o GIF <input name="image_url" type="url" placeholder="https://..."></label>
                     <label>O subir imagen / GIF <input name="image_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
                     <p class="muted">PNG, JPEG, WebP o GIF de hasta 5 MB. Si eliges un archivo, reemplazará el enlace. Las ventas se editan manualmente; no hay pagos automáticos.</p>
+                    <p id="product-message" class="notice" role="status"></p>
                     <div class="form-actions"><button class="btn btn-register" type="submit">Guardar producto</button><button id="cancel-edit" class="action-button" type="button" hidden>Cancelar edición</button></div>
                 </form>
             </section>
@@ -48,6 +49,7 @@
                     <label>Enlace de imagen o GIF <input name="image_url" type="url" placeholder="https://..."></label>
                     <label>O subir imagen / GIF <input name="image_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
                     <p class="muted">Deja el enlace de la red vacío para que no sea clicable. Deja la imagen vacía para usar el icono predeterminado.</p>
+                    <p id="social-save-message" class="notice" role="status"></p>
                     <div><button class="btn btn-register" type="submit">Guardar red social</button></div>
                 </form>
             </section>

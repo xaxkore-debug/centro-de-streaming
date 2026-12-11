@@ -1,9 +1,14 @@
 'use strict';
 
 const catalogMessage = document.getElementById('catalog-message');
+const socialMessage = document.getElementById('social-message');
 const grid = document.getElementById('products-grid');
 const search = document.getElementById('product-search');
 const socialNames = ['Facebook', 'Twitter', 'Instagram', 'WhatsApp', 'TikTok', 'Telegram'];
+let productSnapshot = null;
+let socialSnapshot = null;
+let catalogLoadFailed = false;
+let refreshInProgress = false;
 
 function iconUrl(name) {
     const colors = ['#1877f2', '#222222', '#c13584', '#25d366', '#111111', '#229ed9'];
@@ -67,10 +72,13 @@ function attachDemoCards() {
 }
 
 function renderProducts(products) {
+    const quantities = new Map([...grid.querySelectorAll('.product-card[data-product-id]')].map(card =>
+        [card.dataset.productId, card.querySelector('.qty-display').textContent]));
     grid.replaceChildren();
     for (const product of products) {
         const card = document.createElement('article');
         card.className = 'product-card';
+        card.dataset.productId = product.id;
         const imageBox = document.createElement('div');
         imageBox.className = 'product-image';
         if (product.image_url && Store.validUrl(product.image_url)) {
@@ -100,6 +108,7 @@ function renderProducts(products) {
         const controls = document.createElement('div');
         controls.className = 'quantity-section';
         controls.innerHTML = '<div class="quantity-controls"><button class="qty-btn" type="button" aria-label="Reducir cantidad">−</button><span class="qty-display">1</span><button class="qty-btn" type="button" aria-label="Aumentar cantidad">+</button></div>';
+        if (quantities.has(product.id)) controls.querySelector('.qty-display').textContent = quantities.get(product.id);
         const add = document.createElement('button');
         add.className = 'add-cart-btn';
         add.type = 'button';
@@ -109,7 +118,6 @@ function renderProducts(products) {
         attachCard(card, product);
         grid.append(card);
     }
-    if (!products.length) Store.showMessage(catalogMessage, 'Todavía no hay productos publicados.');
     applySearch();
 }
 
@@ -118,7 +126,50 @@ function applySearch() {
     grid.querySelectorAll('.product-card').forEach(card => { card.hidden = !card.dataset.search.includes(value); });
 }
 
-async function loadStore() {
+async function refreshStore() {
+    if (refreshInProgress) return;
+    refreshInProgress = true;
+    try {
+        await Promise.all([
+            (async () => {
+                try {
+                    const { data, error } = await Store.client.from('products').select('*').order('created_at');
+                    if (error) throw error;
+                    const snapshot = JSON.stringify(data);
+                    if (snapshot !== productSnapshot) {
+                        renderProducts(data);
+                        productSnapshot = snapshot;
+                        if (data.length) Store.showMessage(catalogMessage, '');
+                    }
+                    if (!data.length) Store.showMessage(catalogMessage, 'Todavía no hay productos publicados.');
+                    else if (catalogLoadFailed) Store.showMessage(catalogMessage, '');
+                    catalogLoadFailed = false;
+                } catch (error) {
+                    catalogLoadFailed = true;
+                    Store.showMessage(catalogMessage, `No se pudieron actualizar los productos: ${error.message}. Se muestra el catálogo anterior.`, true);
+                }
+            })(),
+            (async () => {
+                try {
+                    const { data, error } = await Store.client.from('social_links').select('*').order('name');
+                    if (error) throw error;
+                    const snapshot = JSON.stringify(data);
+                    if (snapshot !== socialSnapshot) {
+                        renderSocial(data);
+                        socialSnapshot = snapshot;
+                    }
+                    Store.showMessage(socialMessage, '');
+                } catch (error) {
+                    Store.showMessage(socialMessage, `No se pudieron actualizar las redes sociales: ${error.message}`, true);
+                }
+            })()
+        ]);
+    } finally {
+        refreshInProgress = false;
+    }
+}
+
+function loadStore() {
     renderSocial([]);
     attachDemoCards();
     Store.updateCartCount();
@@ -127,21 +178,14 @@ async function loadStore() {
         Store.showMessage(catalogMessage, `${Store.configurationError()} Productos de demostración.`, true);
         return;
     }
-    const [products, social] = await Promise.all([
-        Store.client.from('products').select('*').order('created_at'),
-        Store.client.from('social_links').select('*')
-    ]);
-    if (products.error) {
-        Store.showMessage(catalogMessage, `No se pudieron cargar los productos: ${products.error.message}. Se muestran productos de demostración.`, true);
-    } else {
-        Store.showMessage(catalogMessage, '');
-        renderProducts(products.data);
-    }
-    if (social.error) {
-        Store.showMessage(catalogMessage, `No se pudieron cargar las redes sociales: ${social.error.message}`, true);
-    } else {
-        renderSocial(social.data);
-    }
+    refreshStore();
+    window.setInterval(() => {
+        if (document.visibilityState === 'visible') refreshStore();
+    }, 15000);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshStore();
+    });
+    window.addEventListener('focus', refreshStore);
 }
 
 const dialog = document.getElementById('auth-dialog');
@@ -204,7 +248,7 @@ document.getElementById('logout-button').addEventListener('click', async () => {
     }
 });
 
-loadStore().catch(error => Store.showMessage(catalogMessage, `Error al cargar la tienda: ${error.message}`, true));
+loadStore();
 if (Store.client) {
     Store.client.auth.getSession().then(({ data, error }) => {
         if (error) throw error;

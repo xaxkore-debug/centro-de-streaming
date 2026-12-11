@@ -1,6 +1,8 @@
 'use strict';
 
 const adminMessage = document.getElementById('admin-message');
+const productMessage = document.getElementById('product-message');
+const socialMessage = document.getElementById('social-save-message');
 const adminContent = document.getElementById('admin-content');
 const loginPanel = document.getElementById('admin-login');
 const loginForm = document.getElementById('admin-login-form');
@@ -70,7 +72,7 @@ function renderAdminProducts() {
                 if (error) throw error;
                 if (!data.length) throw new Error('No se eliminó el producto. Comprueba los permisos.');
                 if (editingId === product.id) resetProductForm();
-                await loadAdminData();
+                await loadProducts();
                 Store.showMessage(adminMessage, 'Producto eliminado.');
             } catch (error) { Store.showMessage(adminMessage, `No se pudo eliminar: ${error.message}`, true); }
             finally { remove.disabled = false; }
@@ -97,6 +99,20 @@ async function loadAdminData() {
     productRows = products.data;
     socialRows = social.data;
     renderAdminProducts();
+    fillSocialForm();
+}
+
+async function loadProducts() {
+    const { data, error } = await Store.client.from('products').select('*').order('created_at');
+    if (error) throw error;
+    productRows = data;
+    renderAdminProducts();
+}
+
+async function loadSocialLinks() {
+    const { data, error } = await Store.client.from('social_links').select('*');
+    if (error) throw error;
+    socialRows = data;
     fillSocialForm();
 }
 
@@ -166,6 +182,8 @@ productForm.addEventListener('submit', async event => {
     event.preventDefault();
     const button = productForm.querySelector('[type=submit]');
     button.disabled = true;
+    Store.showMessage(productMessage, 'Guardando...');
+    let saved = false;
     try {
         const id = productForm.elements.id.value.trim();
         const name = productForm.elements.name.value.trim();
@@ -186,10 +204,15 @@ productForm.addEventListener('submit', async event => {
         const { data, error } = await operation.select('id');
         if (error) throw error;
         if (!data.length) throw new Error('No se guardó el producto. Comprueba los permisos.');
+        saved = true;
         resetProductForm();
-        await loadAdminData();
-        Store.showMessage(adminMessage, 'Producto guardado.');
-    } catch (error) { Store.showMessage(adminMessage, `No se pudo guardar el producto: ${error.message}`, true); }
+        await loadProducts();
+        Store.showMessage(productMessage, 'Producto guardado. La tienda se actualizará automáticamente.');
+    } catch (error) {
+        Store.showMessage(productMessage, saved
+            ? `El producto se guardó, pero no se pudo actualizar la lista: ${error.message}`
+            : `No se pudo guardar el producto: ${error.message}`, true);
+    }
     finally { button.disabled = false; }
 });
 
@@ -199,6 +222,8 @@ socialForm.addEventListener('submit', async event => {
     event.preventDefault();
     const button = socialForm.querySelector('[type=submit]');
     button.disabled = true;
+    Store.showMessage(socialMessage, 'Guardando...');
+    let saved = false;
     try {
         const link = socialForm.elements.link_url.value.trim();
         if (link && !Store.validUrl(link)) throw new Error('El enlace de la red debe ser http o https.');
@@ -206,9 +231,14 @@ socialForm.addEventListener('submit', async event => {
         const { data, error } = await Store.client.from('social_links').upsert(row).select('name');
         if (error) throw error;
         if (!data.length) throw new Error('No se guardó la red social. Comprueba los permisos.');
-        await loadAdminData();
-        Store.showMessage(adminMessage, 'Red social guardada.');
-    } catch (error) { Store.showMessage(adminMessage, `No se pudo guardar la red social: ${error.message}`, true); }
+        saved = true;
+        await loadSocialLinks();
+        Store.showMessage(socialMessage, 'Red social guardada. La tienda se actualizará automáticamente.');
+    } catch (error) {
+        Store.showMessage(socialMessage, saved
+            ? `La red social se guardó, pero no se pudo actualizar el formulario: ${error.message}`
+            : `No se pudo guardar la red social: ${error.message}`, true);
+    }
     finally { button.disabled = false; }
 });
 
