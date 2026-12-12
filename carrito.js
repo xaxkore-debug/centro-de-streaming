@@ -26,7 +26,22 @@ function cartTotal(cart) {
 function updateCheckoutAccount() {
     const account = checkout.accounts.find(item => item.id === checkoutAccount.value);
     if (!account) throw new Error('Selecciona una cuenta para la transferencia.');
-    checkoutAccountDetails.textContent = `Banco: ${account.bank_name} · Beneficiario: ${account.beneficiary} · Cuenta: ${account.account_number}`;
+    checkoutAccountDetails.replaceChildren();
+    for (const [labelText, value] of [
+        ['Beneficiario', account.beneficiary],
+        ['Banco', account.bank_name],
+        ['Número de cuenta', account.account_number]
+    ]) {
+        const label = document.createElement('label');
+        label.textContent = labelText;
+        const input = document.createElement('input');
+        input.value = value;
+        input.readOnly = true;
+        input.addEventListener('focus', () => input.select());
+        input.addEventListener('click', () => input.select());
+        label.append(input);
+        checkoutAccountDetails.append(label);
+    }
     const lines = checkout.cart.map(product => `- ${product.name} × ${product.quantity}: ${Store.money(cartTotal([product]))} MXN`);
     const text = [
         'Hola, quiero comprar por transferencia:',

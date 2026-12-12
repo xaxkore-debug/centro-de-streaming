@@ -4,15 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Carrito - Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css?v=6">
+    <link rel="stylesheet" href="site.css?v=9">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="carrito.js?v=2"></script>
+    <script defer src="carrito.js?v=3"></script>
 </head>
 <body class="page-mode">
     <main class="page">
-        <header class="page-header"><h1>Tu carrito 🛒</h1><a href="index.html">← Seguir viendo productos</a></header>
+        <header class="page-header"><h1>Tu carrito 🛒</h1><a class="action-button" href="index.html">← Volver a la tienda</a></header>
         <p id="cart-message" class="notice" role="status"></p>
         <section class="panel">
             <div id="cart-items" class="item-list"></div>
@@ -26,8 +26,9 @@
             <label>Cuenta para recibir la transferencia
                 <select id="checkout-account"></select>
             </label>
-            <p id="checkout-account-details"></p>
+            <div id="checkout-account-details" class="checkout-details"></div>
             <p id="checkout-total" class="total"></p>
+            <p>Transfiere y comparte el comprobante al WhatsApp. Selecciona los datos de la cuenta para copiarlos.</p>
             <a id="checkout-whatsapp" class="btn btn-register" target="_blank" rel="noopener noreferrer">Abrir WhatsApp con el pedido</a>
             <p class="muted">Adjunta el comprobante y envía el mensaje desde WhatsApp. Abrir WhatsApp no registra ni confirma una compra.</p>
         </section>
