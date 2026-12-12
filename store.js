@@ -188,7 +188,11 @@ function renderProducts(products) {
         add.className = 'add-cart-btn';
         add.type = 'button';
         add.textContent = '🛒 Agregar';
-        details.append(name, description, price, sales, controls, add);
+        const releases = document.createElement('a');
+        releases.className = 'release-link';
+        releases.href = `estrenos.html?producto=${encodeURIComponent(product.id)}`;
+        releases.textContent = 'Ver estrenos';
+        details.append(name, description, price, sales, controls, add, releases);
         card.append(imageBox, details);
         attachCard(card, product);
         grid.append(card);

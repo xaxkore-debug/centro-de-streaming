@@ -4,11 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Administración - Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css?v=5">
+    <link rel="stylesheet" href="site.css?v=7">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="admin.js?v=6"></script>
+    <script defer src="admin.js?v=7"></script>
+    <script defer src="release-media.js?v=1"></script>
+    <script defer src="admin-releases.js?v=1"></script>
 </head>
 <body class="page-mode">
     <main class="page">
@@ -30,6 +32,7 @@
                 <button id="tab-appearance" class="action-button" type="button" role="tab" data-section="appearance" aria-controls="panel-appearance" aria-selected="false" tabindex="-1">Apariencia y redes</button>
                 <button id="tab-product-form" class="action-button" type="button" role="tab" data-section="product-form" aria-controls="panel-product-form" aria-selected="false" tabindex="-1">Agregar producto</button>
                 <button id="tab-products" class="action-button" type="button" role="tab" data-section="products" aria-controls="panel-products" aria-selected="true">Productos guardados</button>
+                <button id="tab-releases" class="action-button" type="button" role="tab" data-section="releases" aria-controls="panel-releases" aria-selected="false" tabindex="-1">Estrenos</button>
                 <button id="tab-transfers" class="action-button" type="button" role="tab" data-section="transfers" aria-controls="panel-transfers" aria-selected="false" tabindex="-1">Transferencias</button>
                 <button id="tab-history" class="action-button" type="button" role="tab" data-section="history" aria-controls="panel-history" aria-selected="false" tabindex="-1">Historial de usuarios</button>
             </div>
@@ -109,6 +112,21 @@
                 </form>
             </section>
             <section id="panel-products" class="panel" role="tabpanel" aria-labelledby="tab-products" data-admin-panel="products" tabindex="0"><h2>Productos guardados</h2><div id="admin-products" class="item-list"></div></section>
+            <section id="panel-releases" class="panel" role="tabpanel" aria-labelledby="tab-releases" data-admin-panel="releases" hidden>
+                <h2 id="release-title">Agregar estreno</h2>
+                <form id="release-form" class="editor-form">
+                    <label>Producto <select name="product_id" required></select></label>
+                    <label>Nombre <input name="name" maxlength="160" required></label>
+                    <label>Tipo de contenido <select name="media_type"><option value="image">Imagen o GIF</option><option value="video">Video directo o archivo</option><option value="youtube">YouTube</option></select></label>
+                    <label>Enlace <input name="media_url" type="url" maxlength="2048" placeholder="https://..."></label>
+                    <label>O subir imagen, GIF o video <input name="media_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/*"></label>
+                    <p class="muted">Los videos subidos se convierten en tu navegador a 240p y un máximo de 15 segundos; el proceso puede tardar o fallar en algunos dispositivos. Para YouTube pega el enlace del video. Otros enlaces de video deben apuntar directamente al archivo.</p>
+                    <p id="release-message" class="notice" role="status"></p>
+                    <div class="form-actions"><button class="btn btn-register" type="submit">Guardar estreno</button><button id="release-cancel" class="action-button" type="button" hidden>Cancelar edición</button></div>
+                </form>
+                <h3 class="account-form">Estrenos guardados</h3>
+                <div id="release-list" class="item-list"></div>
+            </section>
             <section id="panel-transfers" class="panel" role="tabpanel" aria-labelledby="tab-transfers" data-admin-panel="transfers" hidden>
                 <h2>Transferencias</h2>
                 <p class="muted">Estos datos serán públicos para los clientes. No escribas NIP, CVV ni contraseñas. Comprueba los precios en el catálogo y verifica cada depósito en tu banco antes de entregar el pedido.</p>

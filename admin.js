@@ -40,6 +40,7 @@ function showSection(section) {
         button.tabIndex = selected ? 0 : -1;
     });
     if (section === 'history') loadHistory(0);
+    if (section === 'releases') loadAdminReleases();
 }
 
 document.getElementById('admin-navigation').addEventListener('click', event => {
@@ -498,6 +499,7 @@ logoutButton.addEventListener('click', async () => {
         if (error) throw error;
         resetProductForm();
         resetTransferForm();
+        resetReleaseForm();
         checkoutSettingsForm.reset();
         transferList.replaceChildren();
         Store.showMessage(transferMessage, '');
