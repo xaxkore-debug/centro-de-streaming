@@ -17,13 +17,6 @@ if (window.top === window.self) {
     const frame = document.createElement('iframe');
     frame.title = 'Vista previa de la tienda';
     stage.append(frame);
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'view-switch-button view-close';
-    close.textContent = '×';
-    close.setAttribute('aria-label', 'Cerrar vista previa');
-    close.title = 'Cerrar vista previa';
-    close.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
         frame.removeAttribute('src');
         previewWidth = initialWidth();
@@ -58,6 +51,10 @@ if (window.top === window.self) {
         frame.style.transform = `scale(${scale})`;
     }
     function selectView(width) {
+        if (dialog.open && width === initialWidth()) {
+            dialog.close();
+            return;
+        }
         previewWidth = width;
         updateButtons();
         if (!dialog.open) {
@@ -79,7 +76,7 @@ if (window.top === window.self) {
         return button;
     }
     toolbar.append(createButton());
-    controls.append(createButton(), close);
+    controls.append(createButton());
     dialog.append(controls, stage);
     document.body.append(toolbar, dialog);
     updateButtons();
