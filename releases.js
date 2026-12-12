@@ -6,12 +6,16 @@ const players = new Set();
 const playerTargets = new Map();
 let activeAudio = null;
 let youtubePromise = null;
+let currentYouTube = null;
+let releaseColumns = 3;
 
-function syncPlayer(player) {
-    const shouldPlay = player.inViewport && !document.hidden;
+function syncPlayer(player, shouldPlay) {
     if (shouldPlay === player.shouldPlay) return;
     player.shouldPlay = shouldPlay;
-    if (shouldPlay) player.play();
+    if (shouldPlay) {
+        player.play();
+        if (player.hovered && !player.isYouTube) setAudio(player, true);
+    }
     else {
         player.pause();
         if (activeAudio === player) {
@@ -22,22 +26,34 @@ function syncPlayer(player) {
     }
 }
 
+function syncPlayers() {
+    const eligible = [...players].filter(player => player.isYouTube && player.ready && player.visibleRatio > 0.5 && !document.hidden);
+    if (!eligible.includes(currentYouTube)) currentYouTube = eligible[0] || null;
+    const shouldPlay = player => !document.hidden && (player.isYouTube ? player === currentYouTube : player.visibleRatio > 0);
+    for (const player of players) {
+        if (player.shouldPlay && !shouldPlay(player)) syncPlayer(player, false);
+    }
+    for (const player of players) if (!player.shouldPlay && shouldPlay(player)) syncPlayer(player, true);
+    for (const player of players) player.updatePlaybackStatus();
+}
+
 const viewportObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const entry of entries) {
         const player = playerTargets.get(entry.target);
         if (!player) continue;
-        player.inViewport = entry.isIntersecting && entry.intersectionRatio > 0;
-        syncPlayer(player);
+        player.visibleRatio = entry.isIntersecting ? entry.intersectionRatio : 0;
     }
-}) : null;
+    syncPlayers();
+}, { threshold: [0, 0.5, 0.50001, 1] }) : null;
 
 function refreshPlayerVisibility() {
     for (const [target, player] of playerTargets) {
         const rect = target.getBoundingClientRect();
-        player.inViewport = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
-            rect.top < window.innerHeight && rect.left < window.innerWidth;
-        syncPlayer(player);
+        const width = Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0));
+        const height = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+        player.visibleRatio = rect.width > 0 && rect.height > 0 ? width * height / (rect.width * rect.height) : 0;
     }
+    syncPlayers();
 }
 
 function observePlayer(target, player) {
@@ -51,17 +67,48 @@ if (!viewportObserver) {
     window.addEventListener('scroll', refreshPlayerVisibility, { passive: true });
     window.addEventListener('resize', refreshPlayerVisibility);
 }
-document.addEventListener('visibilitychange', () => {
-    for (const player of players) syncPlayer(player);
-});
+document.addEventListener('visibilitychange', syncPlayers);
 
-function chooseAudio(player) {
-    const enable = activeAudio !== player;
+function updateReleaseLayout() {
+    const gap = parseFloat(getComputedStyle(releasesGrid).columnGap) || 0;
+    const columnWidth = (releasesGrid.clientWidth - gap * (releaseColumns - 1)) / releaseColumns;
+    const youtubeSpan = Math.min(releaseColumns, Math.ceil((230 + gap) / (columnWidth + gap)));
+    releasesGrid.style.setProperty('--release-columns', releaseColumns);
+    releasesGrid.style.setProperty('--youtube-span', Math.max(1, youtubeSpan));
+    document.getElementById('release-zoom-label').textContent = `Vista 1/${releaseColumns}`;
+    document.getElementById('release-zoom-in').disabled = releaseColumns === 1;
+    document.getElementById('release-zoom-out').disabled = releaseColumns === 4;
+}
+
+function changeReleaseColumns(delta) {
+    const focusCard = activeAudio?.card;
+    releaseColumns = Math.min(4, Math.max(1, releaseColumns + delta));
+    updateReleaseLayout();
+    if (focusCard && !document.hidden) focusCard.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+document.getElementById('release-zoom-in').addEventListener('click', () => changeReleaseColumns(-1));
+document.getElementById('release-zoom-out').addEventListener('click', () => changeReleaseColumns(1));
+if ('ResizeObserver' in window) new ResizeObserver(updateReleaseLayout).observe(releasesGrid);
+else window.addEventListener('resize', updateReleaseLayout);
+updateReleaseLayout();
+
+function setAudio(player, enable) {
     for (const other of players) other.mute();
     activeAudio = enable ? player : null;
+    player.audioBlocked = false;
     if (enable) player.unmute();
     for (const other of players) other.updateAudio(other === activeAudio);
     if (player.shouldPlay) player.play();
+}
+
+function chooseAudio(player) {
+    const enable = activeAudio !== player;
+    if (enable && player.isYouTube && player.visibleRatio > 0.5) {
+        currentYouTube = player;
+        syncPlayers();
+    }
+    setAudio(player, enable);
 }
 
 function loadYouTube() {
@@ -105,23 +152,40 @@ function makeCard(release) {
     controls.className = 'form-actions';
     const audio = document.createElement('button');
     audio.type = 'button';
-    audio.className = 'action-button';
-    audio.textContent = 'Activar audio';
+    audio.className = 'action-button release-audio';
     audio.setAttribute('aria-pressed', 'false');
     controls.append(audio);
     const player = {
-        inViewport: false,
+        card,
+        visibleRatio: 0,
+        isYouTube: false,
+        ready: false,
+        hovered: false,
         shouldPlay: false,
+        audioBlocked: false,
         play() {},
         pause() {},
         mute() {},
         unmute() {},
+        updatePlaybackStatus() {},
         updateAudio(enabled) {
-            audio.textContent = enabled ? 'Silenciar' : 'Activar audio';
+            const label = `${enabled ? 'Silenciar' : 'Activar audio de'} ${release.name}`;
+            audio.setAttribute('aria-label', label);
+            audio.title = label;
             audio.setAttribute('aria-pressed', String(enabled));
+            audio.innerHTML = enabled
+                ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm12.5 3c0-1.77-1-3.29-2.5-4.03v8.05c1.5-.73 2.5-2.25 2.5-4.02zM13 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>'
+                : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.59 3L14 9.41 15.41 8l2.59 2.59L20.59 8 22 9.41 19.41 12 22 14.59 20.59 16 18 13.41 15.41 16 14 14.59 16.59 12z"/></svg>';
         }
     };
-    audio.addEventListener('click', () => chooseAudio(player));
+    player.updateAudio(false);
+    audio.addEventListener('click', () => {
+        if (player.isYouTube && (document.hidden || player.visibleRatio <= 0.5)) {
+            notice.textContent = 'Para activar el audio, muestra más de la mitad del video.';
+            return;
+        }
+        chooseAudio(player);
+    });
     if (release.media_type === 'video') {
         const video = document.createElement('video');
         let attempt = 0;
@@ -136,6 +200,11 @@ function makeCard(release) {
             if (video.currentTime > 15) video.currentTime = 0;
         });
         video.addEventListener('error', () => {
+            if (activeAudio === player) {
+                player.mute();
+                player.updateAudio(false);
+                activeAudio = null;
+            }
             notice.textContent = 'No se pudo mostrar el video. Usa un enlace directo compatible o uno de YouTube.';
             audio.disabled = true;
         });
@@ -150,17 +219,45 @@ function makeCard(release) {
             const currentAttempt = ++attempt;
             video.play().then(() => {
                 if (!player.shouldPlay) video.pause();
-                else if (currentAttempt === attempt) notice.textContent = 'Vista previa repetida: hasta 15 segundos.';
+                else if (currentAttempt === attempt && !player.audioBlocked) notice.textContent = '';
             }).catch(error => {
                 if (player.shouldPlay && currentAttempt === attempt && !video.error) {
-                    notice.textContent = `No se pudo iniciar automáticamente: ${error.message}. Prueba el botón de audio.`;
+                    if (error.name === 'NotAllowedError' && activeAudio === player) {
+                        player.mute();
+                        activeAudio = null;
+                        player.updateAudio(false);
+                        player.audioBlocked = true;
+                        notice.textContent = 'El navegador bloqueó el audio automático. Pulsa el botón de audio.';
+                        player.play();
+                    } else {
+                        notice.textContent = `No se pudo iniciar automáticamente: ${error.message}. Prueba el botón de audio.`;
+                    }
                 }
             });
         };
         player.pause = () => { attempt++; video.pause(); };
+        card.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'mouse' && matchMedia('(any-hover: hover)').matches && !audio.disabled) {
+                player.hovered = true;
+                if (player.shouldPlay) setAudio(player, true);
+            }
+        });
+        card.addEventListener('pointerleave', event => {
+            if (event.pointerType === 'mouse') {
+                player.hovered = false;
+            }
+        });
         card.append(video);
         observePlayer(video, player);
     } else if (release.media_type === 'youtube' && ReleaseMedia.youtubeId(release.media_url)) {
+        player.isYouTube = true;
+        card.classList.add('youtube-card');
+        const standbyMessage = 'En espera: pulsa el audio para reproducir este video.';
+        player.updatePlaybackStatus = () => {
+            if (player.ready && !player.shouldPlay && player.visibleRatio > 0.5 && !document.hidden) {
+                notice.textContent = standbyMessage;
+            } else if (notice.textContent === standbyMessage) notice.textContent = '';
+        };
         const wrapper = document.createElement('div');
         const target = document.createElement('div');
         wrapper.append(target);
@@ -191,8 +288,9 @@ function makeCard(release) {
                         };
                         player.pause = () => yt.pauseVideo();
                         audio.disabled = false;
-                        notice.textContent = 'Vista previa de YouTube repetida: hasta 15 segundos.';
-                        if (player.shouldPlay) player.play();
+                        notice.textContent = '';
+                        player.ready = true;
+                        syncPlayers();
                     },
                     onStateChange(event) {
                         if (event.data === YT.PlayerState.PLAYING && !player.shouldPlay) event.target.pauseVideo();
@@ -206,6 +304,8 @@ function makeCard(release) {
                     },
                     onError() {
                         clearInterval(timer);
+                        player.ready = false;
+                        syncPlayers();
                         notice.textContent = 'YouTube no permite mostrar este video aquí. Prueba otro enlace de YouTube.';
                         audio.disabled = true;
                     }

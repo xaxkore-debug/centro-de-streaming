@@ -51,11 +51,21 @@ dialog input, .editor-form input, .editor-form textarea { width: 100%; padding: 
 .action-button:disabled { opacity: .6; cursor: not-allowed; }
 .total { font-size: 20px; font-weight: bold; margin: 18px 0; }
 .release-link { display: block; color: #dfd6ff; text-align: center; margin-top: 12px; }
-.release-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.release-zoom { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.release-grid { display: grid; grid-template-columns: repeat(var(--release-columns, 3), minmax(0, 1fr)); gap: 16px; }
 .release-card { min-width: 0; background: #292929; border: 1px solid #444; border-radius: 12px; padding: 14px; }
+.release-card.youtube-card { grid-column: span var(--youtube-span, 3); }
 .release-card img, .release-card video, .release-card iframe { display: block; width: 100%; max-height: 340px; object-fit: contain; background: #111; border: 0; }
-.release-card iframe { height: 220px; }
+.release-card iframe { min-width: 200px; height: 220px; }
 .release-card h2 { overflow-wrap: anywhere; font-size: 18px; }
 .release-card .form-actions { margin-top: 10px; }
+.release-audio { width: 44px; height: 44px; padding: 9px; display: inline-flex; align-items: center; justify-content: center; }
+.release-audio svg { width: 24px; height: 24px; fill: currentColor; }
+@media (max-width: 640px) {
+    .release-grid { gap: 8px; }
+    .release-card { padding: 6px; }
+    .release-card h2 { font-size: 14px; }
+    .release-card .muted { overflow-wrap: anywhere; }
+}
 @media (max-width: 520px) { .cart-link { top: 8px; right: 8px; } .page { padding-inline: 14px; } }
 @media (max-width: 640px) { .admin-layout { grid-template-columns: minmax(0, 1fr); } }
