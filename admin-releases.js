@@ -7,6 +7,29 @@ let editingReleaseId = null;
 let releaseRows = [];
 let releaseProducts = [];
 let releasesLoading = false;
+let releaseSort = null;
+let releaseSortDirection = 1;
+const releaseCollator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+const releaseTypeNames = { image: 'Imagen o GIF', video: 'Video', youtube: 'YouTube' };
+const releaseSortLabels = { name: 'Estreno', product: 'Producto', type: 'Tipo de contenido' };
+
+function releaseProductName(release) {
+    return releaseProducts.find(item => item.id === release.product_id)?.name || 'Sin producto';
+}
+
+document.getElementById('release-sort').addEventListener('click', event => {
+    const button = event.target.closest('button[data-sort]');
+    if (!button) return;
+    const key = button.dataset.sort;
+    releaseSortDirection = releaseSort === key ? -releaseSortDirection : 1;
+    releaseSort = key;
+    for (const item of document.querySelectorAll('#release-sort button[data-sort]')) {
+        const selected = item.dataset.sort === key;
+        item.setAttribute('aria-pressed', String(selected));
+        item.textContent = `${releaseSortLabels[item.dataset.sort]} ${selected ? (releaseSortDirection === 1 ? 'A → Z' : 'Z → A') : '↕'}`;
+    }
+    renderAdminReleases();
+});
 
 function resetReleaseForm() {
     editingReleaseId = null;
@@ -29,7 +52,15 @@ function renderAdminReleases() {
         releaseList.textContent = 'No hay estrenos.';
         return;
     }
-    for (const release of releaseRows) {
+    const rows = [...releaseRows];
+    if (releaseSort) {
+        const value = release => releaseSort === 'name' ? release.name
+            : releaseSort === 'product' ? releaseProductName(release)
+                : releaseTypeNames[release.media_type] || release.media_type;
+        rows.sort((a, b) => releaseSortDirection * releaseCollator.compare(value(a), value(b)) ||
+            releaseCollator.compare(a.name, b.name) || releaseCollator.compare(a.id, b.id));
+    }
+    for (const release of rows) {
         const row = document.createElement('div');
         row.className = 'list-item';
         const info = document.createElement('div');
@@ -38,8 +69,8 @@ function renderAdminReleases() {
         title.textContent = release.name;
         const details = document.createElement('p');
         details.className = 'muted';
-        const product = releaseProducts.find(item => item.id === release.product_id);
-        details.textContent = `${product ? product.name : 'Sin producto: edita para reasignar'} · ${release.media_type}`;
+        const productName = releaseProductName(release);
+        details.textContent = `${productName === 'Sin producto' && !release.product_id ? 'Sin producto: edita para reasignar' : productName} · ${releaseTypeNames[release.media_type] || release.media_type}`;
         info.append(title, details);
         const edit = document.createElement('button');
         edit.className = 'action-button';

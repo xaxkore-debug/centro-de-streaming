@@ -3,8 +3,57 @@
 const releasesMessage = document.getElementById('releases-message');
 const releasesGrid = document.getElementById('releases-grid');
 const players = new Set();
+const playerTargets = new Map();
 let activeAudio = null;
 let youtubePromise = null;
+
+function syncPlayer(player) {
+    const shouldPlay = player.inViewport && !document.hidden;
+    if (shouldPlay === player.shouldPlay) return;
+    player.shouldPlay = shouldPlay;
+    if (shouldPlay) player.play();
+    else {
+        player.pause();
+        if (activeAudio === player) {
+            player.mute();
+            player.updateAudio(false);
+            activeAudio = null;
+        }
+    }
+}
+
+const viewportObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+        const player = playerTargets.get(entry.target);
+        if (!player) continue;
+        player.inViewport = entry.isIntersecting && entry.intersectionRatio > 0;
+        syncPlayer(player);
+    }
+}) : null;
+
+function refreshPlayerVisibility() {
+    for (const [target, player] of playerTargets) {
+        const rect = target.getBoundingClientRect();
+        player.inViewport = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
+            rect.top < window.innerHeight && rect.left < window.innerWidth;
+        syncPlayer(player);
+    }
+}
+
+function observePlayer(target, player) {
+    players.add(player);
+    playerTargets.set(target, player);
+    if (viewportObserver) viewportObserver.observe(target);
+    else requestAnimationFrame(refreshPlayerVisibility);
+}
+
+if (!viewportObserver) {
+    window.addEventListener('scroll', refreshPlayerVisibility, { passive: true });
+    window.addEventListener('resize', refreshPlayerVisibility);
+}
+document.addEventListener('visibilitychange', () => {
+    for (const player of players) syncPlayer(player);
+});
 
 function chooseAudio(player) {
     const enable = activeAudio !== player;
@@ -12,6 +61,7 @@ function chooseAudio(player) {
     activeAudio = enable ? player : null;
     if (enable) player.unmute();
     for (const other of players) other.updateAudio(other === activeAudio);
+    if (player.shouldPlay) player.play();
 }
 
 function loadYouTube() {
@@ -53,17 +103,17 @@ function makeCard(release) {
     }
     const controls = document.createElement('div');
     controls.className = 'form-actions';
-    const play = document.createElement('button');
-    play.type = 'button';
-    play.className = 'action-button';
-    play.textContent = 'Reproducir / pausar';
     const audio = document.createElement('button');
     audio.type = 'button';
     audio.className = 'action-button';
     audio.textContent = 'Activar audio';
     audio.setAttribute('aria-pressed', 'false');
-    controls.append(play, audio);
+    controls.append(audio);
     const player = {
+        inViewport: false,
+        shouldPlay: false,
+        play() {},
+        pause() {},
         mute() {},
         unmute() {},
         updateAudio(enabled) {
@@ -71,47 +121,55 @@ function makeCard(release) {
             audio.setAttribute('aria-pressed', String(enabled));
         }
     };
-    players.add(player);
     audio.addEventListener('click', () => chooseAudio(player));
     if (release.media_type === 'video') {
         const video = document.createElement('video');
+        let attempt = 0;
         video.src = release.media_url;
         video.muted = true;
         video.playsInline = true;
         video.preload = 'metadata';
         video.addEventListener('timeupdate', () => {
-            if (video.currentTime >= 15) { video.pause(); video.currentTime = 0; }
+            if (video.currentTime >= 15) video.currentTime = 0;
         });
         video.addEventListener('seeking', () => {
             if (video.currentTime > 15) video.currentTime = 0;
         });
         video.addEventListener('error', () => {
             notice.textContent = 'No se pudo mostrar el video. Usa un enlace directo compatible o uno de YouTube.';
-            play.disabled = true;
             audio.disabled = true;
+        });
+        video.addEventListener('ended', () => {
+            video.currentTime = 0;
+            if (player.shouldPlay) player.play();
         });
         player.mute = () => { video.muted = true; };
         player.unmute = () => { video.muted = false; };
-        play.addEventListener('click', async () => {
-            try {
-                if (video.paused) await video.play();
-                else video.pause();
-                notice.textContent = 'Vista previa: hasta 15 segundos.';
-            } catch (error) {
-                notice.textContent = `No se pudo reproducir: ${error.message}. Prueba un enlace de YouTube.`;
-            }
-        });
+        player.play = () => {
+            if (video.error) return;
+            const currentAttempt = ++attempt;
+            video.play().then(() => {
+                if (!player.shouldPlay) video.pause();
+                else if (currentAttempt === attempt) notice.textContent = 'Vista previa repetida: hasta 15 segundos.';
+            }).catch(error => {
+                if (player.shouldPlay && currentAttempt === attempt && !video.error) {
+                    notice.textContent = `No se pudo iniciar automáticamente: ${error.message}. Prueba el botón de audio.`;
+                }
+            });
+        };
+        player.pause = () => { attempt++; video.pause(); };
         card.append(video);
-        video.play().catch(() => {
-            if (!video.error) notice.textContent = 'Pulsa Reproducir para ver la vista previa.';
-        });
+        observePlayer(video, player);
     } else if (release.media_type === 'youtube' && ReleaseMedia.youtubeId(release.media_url)) {
+        const wrapper = document.createElement('div');
         const target = document.createElement('div');
-        card.append(target);
-        play.disabled = true;
+        wrapper.append(target);
+        card.append(wrapper);
         audio.disabled = true;
         notice.textContent = 'Cargando vista previa de YouTube...';
+        observePlayer(wrapper, player);
         loadYouTube().then(YT => {
+            let timer;
             new YT.Player(target, {
                 host: 'https://www.youtube-nocookie.com',
                 videoId: ReleaseMedia.youtubeId(release.media_url),
@@ -120,29 +178,35 @@ function makeCard(release) {
                     onReady(event) {
                         const yt = event.target;
                         yt.mute();
-                        yt.playVideo();
-                        window.setInterval(() => {
+                        timer = window.setInterval(() => {
                             if (yt.getPlayerState() === YT.PlayerState.PLAYING && yt.getCurrentTime() >= 15) {
-                                yt.pauseVideo();
                                 yt.seekTo(0, true);
                             }
                         }, 200);
                         player.mute = () => yt.mute();
                         player.unmute = () => yt.unMute();
-                        play.disabled = false;
+                        player.play = () => {
+                            if (yt.getCurrentTime() >= 15) yt.seekTo(0, true);
+                            yt.playVideo();
+                        };
+                        player.pause = () => yt.pauseVideo();
                         audio.disabled = false;
-                        play.addEventListener('click', () => {
-                            if (yt.getPlayerState() === YT.PlayerState.PLAYING) yt.pauseVideo();
-                            else {
-                                if (yt.getCurrentTime() >= 15) yt.seekTo(0, true);
-                                yt.playVideo();
-                            }
-                        });
-                        notice.textContent = 'Vista previa de YouTube: hasta 15 segundos.';
+                        notice.textContent = 'Vista previa de YouTube repetida: hasta 15 segundos.';
+                        if (player.shouldPlay) player.play();
+                    },
+                    onStateChange(event) {
+                        if (event.data === YT.PlayerState.PLAYING && !player.shouldPlay) event.target.pauseVideo();
+                        if (event.data === YT.PlayerState.ENDED && player.shouldPlay) {
+                            event.target.seekTo(0, true);
+                            event.target.playVideo();
+                        }
+                    },
+                    onAutoplayBlocked() {
+                        if (player.shouldPlay) notice.textContent = 'El navegador bloqueó la reproducción automática. Prueba el botón de audio.';
                     },
                     onError() {
+                        clearInterval(timer);
                         notice.textContent = 'YouTube no permite mostrar este video aquí. Prueba otro enlace de YouTube.';
-                        play.disabled = true;
                         audio.disabled = true;
                     }
                 }
@@ -150,7 +214,6 @@ function makeCard(release) {
         }).catch(error => { notice.textContent = `${error.message} No se pudo mostrar la vista previa.`; });
     } else {
         notice.textContent = 'Formato incompatible. Usa un video directo o un enlace de YouTube.';
-        play.disabled = true;
         audio.disabled = true;
     }
     card.append(controls, notice);

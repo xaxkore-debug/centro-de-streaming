@@ -10,7 +10,7 @@
     <script defer src="common.js"></script>
     <script defer src="admin.js?v=7"></script>
     <script defer src="release-media.js?v=1"></script>
-    <script defer src="admin-releases.js?v=1"></script>
+    <script defer src="admin-releases.js?v=2"></script>
 </head>
 <body class="page-mode">
     <main class="page">
@@ -125,6 +125,12 @@
                     <div class="form-actions"><button class="btn btn-register" type="submit">Guardar estreno</button><button id="release-cancel" class="action-button" type="button" hidden>Cancelar edición</button></div>
                 </form>
                 <h3 class="account-form">Estrenos guardados</h3>
+                <div id="release-sort" class="form-actions" role="group" aria-label="Ordenar estrenos">
+                    <span>Ordenar por:</span>
+                    <button class="action-button" type="button" data-sort="name" aria-pressed="false">Estreno ↕</button>
+                    <button class="action-button" type="button" data-sort="product" aria-pressed="false">Producto ↕</button>
+                    <button class="action-button" type="button" data-sort="type" aria-pressed="false">Tipo de contenido ↕</button>
+                </div>
                 <div id="release-list" class="item-list"></div>
             </section>
             <section id="panel-transfers" class="panel" role="tabpanel" aria-labelledby="tab-transfers" data-admin-panel="transfers" hidden>
