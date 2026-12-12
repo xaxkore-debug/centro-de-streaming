@@ -268,6 +268,12 @@ function loadStore() {
     renderSocial([]);
     attachDemoCards();
     Store.updateCartCount();
+    window.addEventListener('storage', event => {
+        if (event.key === 'centro-streaming-cart-v1' || event.key === null) Store.updateCartCount();
+    });
+    document.addEventListener('store-preview-change', event => {
+        if (!event.detail) Store.updateCartCount();
+    });
     search.addEventListener('input', applySearch);
     if (!Store.client) {
         Store.showMessage(catalogMessage, `${Store.configurationError()} Productos de demostración.`, true);
