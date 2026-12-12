@@ -187,6 +187,20 @@ function renderAdminProducts() {
         });
         row.append(info, edit, remove);
         productList.append(row);
+        addOrderControls(row, productList, product.id, product.name, saveProductOrder);
+    }
+}
+
+async function saveProductOrder(ids) {
+    try {
+        const { error } = await Store.client.rpc('reorder_products', { p_ids: ids });
+        if (error) throw error;
+        await loadProducts();
+        Store.showMessage(adminMessage, 'Orden de productos guardado.');
+    } catch (error) {
+        Store.showMessage(adminMessage, `No se pudo guardar el orden: ${error.message}`, true);
+        try { await loadProducts(); }
+        catch (reloadError) { Store.showMessage(adminMessage, `No se pudo guardar ni actualizar la lista: ${reloadError.message}`, true); }
     }
 }
 
@@ -265,7 +279,7 @@ async function loadTransferAccounts() {
 
 async function loadAdminData() {
     const [products, social, branding, transfers, checkoutSettings] = await Promise.all([
-        Store.client.from('products').select('*').order('created_at'),
+        Store.client.from('products').select('*').order('display_order', { nullsFirst: false }).order('created_at').order('id'),
         Store.client.from('social_links').select('*'),
         Store.client.from('store_branding').select('*'),
         Store.client.from('transfer_accounts').select('*').order('created_at'),
@@ -308,7 +322,7 @@ async function loadAdminData() {
 }
 
 async function loadProducts() {
-    const { data, error } = await Store.client.from('products').select('*').order('created_at');
+    const { data, error } = await Store.client.from('products').select('*').order('display_order', { nullsFirst: false }).order('created_at').order('id');
     if (error) throw error;
     productRows = data;
     renderAdminProducts();

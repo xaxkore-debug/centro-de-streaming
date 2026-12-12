@@ -3,6 +3,7 @@
 const releaseForm = document.getElementById('release-form');
 const releaseMessage = document.getElementById('release-message');
 const releaseList = document.getElementById('release-list');
+const releaseOrderProduct = document.getElementById('release-order-product');
 let editingReleaseId = null;
 let releaseRows = [];
 let releaseProducts = [];
@@ -23,6 +24,7 @@ document.getElementById('release-sort').addEventListener('click', event => {
     const key = button.dataset.sort;
     releaseSortDirection = releaseSort === key ? -releaseSortDirection : 1;
     releaseSort = key;
+    document.getElementById('release-manual-order').setAttribute('aria-pressed', 'false');
     for (const item of document.querySelectorAll('#release-sort button[data-sort]')) {
         const selected = item.dataset.sort === key;
         item.setAttribute('aria-pressed', String(selected));
@@ -30,6 +32,17 @@ document.getElementById('release-sort').addEventListener('click', event => {
     }
     renderAdminReleases();
 });
+
+document.getElementById('release-manual-order').addEventListener('click', () => {
+    releaseSort = null;
+    document.getElementById('release-manual-order').setAttribute('aria-pressed', 'true');
+    for (const button of document.querySelectorAll('#release-sort button[data-sort]')) {
+        button.setAttribute('aria-pressed', 'false');
+        button.textContent = `${releaseSortLabels[button.dataset.sort]} ↕`;
+    }
+    renderAdminReleases();
+});
+releaseOrderProduct.addEventListener('change', renderAdminReleases);
 
 function resetReleaseForm() {
     editingReleaseId = null;
@@ -41,9 +54,15 @@ function resetReleaseForm() {
 function renderReleaseProducts() {
     const select = releaseForm.elements.product_id;
     const previous = select.value;
+    const previousFilter = releaseOrderProduct.value;
     select.replaceChildren(new Option('Selecciona un producto', ''));
-    for (const product of releaseProducts) select.add(new Option(`${product.name} (${product.id})`, product.id));
+    releaseOrderProduct.replaceChildren(new Option('Todos los productos', ''));
+    for (const product of releaseProducts) {
+        select.add(new Option(`${product.name} (${product.id})`, product.id));
+        releaseOrderProduct.add(new Option(`${product.name} (${product.id})`, product.id));
+    }
     select.value = previous;
+    releaseOrderProduct.value = releaseProducts.some(product => product.id === previousFilter) ? previousFilter : '';
 }
 
 function renderAdminReleases() {
@@ -52,7 +71,11 @@ function renderAdminReleases() {
         releaseList.textContent = 'No hay estrenos.';
         return;
     }
-    const rows = [...releaseRows];
+    const rows = releaseRows.filter(release => !releaseOrderProduct.value || release.product_id === releaseOrderProduct.value);
+    if (!rows.length) {
+        releaseList.textContent = 'No hay estrenos para este producto.';
+        return;
+    }
     if (releaseSort) {
         const value = release => releaseSort === 'name' ? release.name
             : releaseSort === 'product' ? releaseProductName(release)
@@ -107,6 +130,22 @@ function renderAdminReleases() {
         });
         row.append(info, edit, remove);
         releaseList.append(row);
+        if (releaseOrderProduct.value && !releaseSort) {
+            addOrderControls(row, releaseList, release.id, release.name, saveReleaseOrder);
+        }
+    }
+}
+
+async function saveReleaseOrder(ids) {
+    const productId = releaseOrderProduct.value;
+    try {
+        const { error } = await Store.client.rpc('reorder_releases', { p_product_id: productId, p_ids: ids });
+        if (error) throw error;
+        if (!await loadAdminReleases()) throw new Error('No se pudo actualizar la lista.');
+        Store.showMessage(releaseMessage, 'Orden de estrenos guardado.');
+    } catch (error) {
+        Store.showMessage(releaseMessage, `No se pudo guardar o actualizar el orden: ${error.message}`, true);
+        if (await loadAdminReleases()) Store.showMessage(releaseMessage, `No se pudo guardar o actualizar el orden: ${error.message}`, true);
     }
 }
 
@@ -117,7 +156,7 @@ async function loadAdminReleases() {
     try {
         const [products, releases] = await Promise.all([
             Store.client.from('products').select('id,name').order('name'),
-            Store.client.from('product_releases').select('*').order('created_at', { ascending: false })
+            Store.client.from('product_releases').select('*').order('display_order', { nullsFirst: false }).order('created_at', { ascending: false }).order('id')
         ]);
         if (products.error) throw products.error;
         if (releases.error) throw releases.error;
@@ -230,6 +269,7 @@ releaseForm.addEventListener('submit', async event => {
         const name = releaseForm.elements.name.value.trim();
         if (!releaseProducts.some(product => product.id === productId) || !name) throw new Error('Selecciona un producto y escribe un nombre.');
         const row = { product_id: productId, name, media_type: releaseForm.elements.media_type.value, media_url: await releaseMediaUrl() };
+        if (editingReleaseId && releaseRows.find(item => item.id === editingReleaseId)?.product_id !== productId) row.display_order = null;
         const operation = editingReleaseId
             ? Store.client.from('product_releases').update(row).eq('id', editingReleaseId)
             : Store.client.from('product_releases').insert(row);

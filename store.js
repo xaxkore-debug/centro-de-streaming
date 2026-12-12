@@ -212,7 +212,7 @@ async function refreshStore() {
         await Promise.all([
             (async () => {
                 try {
-                    const { data, error } = await Store.client.from('products').select('*').order('created_at');
+                    const { data, error } = await Store.client.from('products').select('*').order('display_order', { nullsFirst: false }).order('created_at').order('id');
                     if (error) throw error;
                     const snapshot = JSON.stringify(data);
                     if (snapshot !== productSnapshot) {

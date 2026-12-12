@@ -8,6 +8,7 @@ let activeAudio = null;
 let youtubePromise = null;
 let currentYouTube = null;
 let releaseColumns = 3;
+let previewOpen = false;
 
 function syncPlayer(player, shouldPlay) {
     if (shouldPlay === player.shouldPlay) return;
@@ -27,9 +28,9 @@ function syncPlayer(player, shouldPlay) {
 }
 
 function syncPlayers() {
-    const eligible = [...players].filter(player => player.isYouTube && player.ready && player.visibleRatio > 0.5 && !document.hidden);
+    const eligible = [...players].filter(player => player.isYouTube && player.ready && player.visibleRatio > 0.5 && !document.hidden && !previewOpen);
     if (!eligible.includes(currentYouTube)) currentYouTube = eligible[0] || null;
-    const shouldPlay = player => !document.hidden && (player.isYouTube ? player === currentYouTube : player.visibleRatio > 0);
+    const shouldPlay = player => !document.hidden && !previewOpen && (player.isYouTube ? player === currentYouTube : player.visibleRatio > 0);
     for (const player of players) {
         if (player.shouldPlay && !shouldPlay(player)) syncPlayer(player, false);
     }
@@ -68,6 +69,10 @@ if (!viewportObserver) {
     window.addEventListener('resize', refreshPlayerVisibility);
 }
 document.addEventListener('visibilitychange', syncPlayers);
+document.addEventListener('store-preview-change', event => {
+    previewOpen = event.detail;
+    syncPlayers();
+});
 
 function updateReleaseLayout() {
     const gap = parseFloat(getComputedStyle(releasesGrid).columnGap) || 0;
@@ -327,7 +332,7 @@ async function loadReleases() {
         if (!productId || !/^[A-Za-z0-9_-]{1,80}$/.test(productId)) throw new Error('Selecciona un producto desde la tienda.');
         const [product, releases] = await Promise.all([
             Store.client.from('products').select('name').eq('id', productId).maybeSingle(),
-            Store.client.from('product_releases').select('*').eq('product_id', productId).order('created_at', { ascending: false })
+            Store.client.from('product_releases').select('*').eq('product_id', productId).order('display_order', { nullsFirst: false }).order('created_at', { ascending: false }).order('id')
         ]);
         if (product.error) throw product.error;
         if (releases.error) throw releases.error;

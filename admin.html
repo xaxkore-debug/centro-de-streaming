@@ -4,13 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Administración - Centro de Streaming</title>
-    <link rel="stylesheet" href="site.css?v=7">
+    <link rel="stylesheet" href="site.css?v=10">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="config.js"></script>
     <script defer src="common.js"></script>
-    <script defer src="admin.js?v=7"></script>
+    <script defer src="admin-order.js?v=1"></script>
+    <script defer src="admin.js?v=8"></script>
     <script defer src="release-media.js?v=1"></script>
-    <script defer src="admin-releases.js?v=2"></script>
+    <script defer src="admin-releases.js?v=3"></script>
+    <script defer src="view-mode.js?v=1"></script>
 </head>
 <body class="page-mode">
     <main class="page">
@@ -111,7 +113,7 @@
                     <div class="form-actions"><button class="btn btn-register" type="submit">Guardar producto</button><button id="cancel-edit" class="action-button" type="button" hidden>Cancelar edición</button></div>
                 </form>
             </section>
-            <section id="panel-products" class="panel" role="tabpanel" aria-labelledby="tab-products" data-admin-panel="products" tabindex="0"><h2>Productos guardados</h2><div id="admin-products" class="item-list"></div></section>
+            <section id="panel-products" class="panel" role="tabpanel" aria-labelledby="tab-products" data-admin-panel="products" tabindex="0"><h2>Productos guardados</h2><p class="muted">Arrastra ⠿ para ordenar o usa las flechas.</p><div id="admin-products" class="item-list"></div></section>
             <section id="panel-releases" class="panel" role="tabpanel" aria-labelledby="tab-releases" data-admin-panel="releases" hidden>
                 <h2 id="release-title">Agregar estreno</h2>
                 <form id="release-form" class="editor-form">
@@ -125,8 +127,11 @@
                     <div class="form-actions"><button class="btn btn-register" type="submit">Guardar estreno</button><button id="release-cancel" class="action-button" type="button" hidden>Cancelar edición</button></div>
                 </form>
                 <h3 class="account-form">Estrenos guardados</h3>
+                <label>Producto para ordenar <select id="release-order-product"><option value="">Todos los productos</option></select></label>
+                <p class="muted">Elige un producto y usa el orden manual para arrastrar ⠿ o mover sus estrenos con las flechas.</p>
                 <div id="release-sort" class="form-actions" role="group" aria-label="Ordenar estrenos">
                     <span>Ordenar por:</span>
+                    <button class="action-button" type="button" id="release-manual-order" aria-pressed="true">Orden manual</button>
                     <button class="action-button" type="button" data-sort="name" aria-pressed="false">Estreno ↕</button>
                     <button class="action-button" type="button" data-sort="product" aria-pressed="false">Producto ↕</button>
                     <button class="action-button" type="button" data-sort="type" aria-pressed="false">Tipo de contenido ↕</button>
